@@ -1,6 +1,6 @@
-# The API, its prediction log (D-06), and Prometheus + Grafana (monitoring/, as in Session 4).
+# The API, its prediction log (D-06), Prometheus + Grafana (monitoring/, as in Session 4) and MLflow (D-12, Session 6).
 # Needs DB_PASSWORD in .env (copy env.example).
-#   docker compose up -d --build        then Grafana on http://localhost:3000
+#   docker compose up -d --build        then Grafana on http://localhost:3000, MLflow on http://localhost:5000
 include:
   - monitoring/compose.yaml
 
@@ -33,6 +33,26 @@ services:
       db:
         condition: service_healthy
 
+  mlflow:
+    build: ./mlflow
+    image: engine-rul-mlflow:3.17.2
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000 --workers 1
+      --backend-store-uri postgresql://rul@db:5432/mlflow
+      --artifacts-destination /mlartifacts
+      --allowed-hosts "localhost:*,127.0.0.1:*,mlflow:*"
+    environment:
+      MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"   # no background job workers: not needed here and they cost ~1.5 GB
+      PGPASSWORD: ${DB_PASSWORD}                     # read by the Postgres driver; kept out of the URL, where @ # / : would break it
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-artifacts:/mlartifacts
+    depends_on:
+      db:
+        condition: service_healthy
+
 # The log lives in its own volume, so it survives the API container being replaced for a new model
 volumes:
   db-data:
+  mlflow-artifacts:

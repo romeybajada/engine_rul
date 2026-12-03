@@ -1,4 +1,5 @@
-"""rul-train: the notebook's Section 3 as a command. Trains on FD001, scores the official FD001 test files once."""
+"""rul-train: the notebook's Section 3 as a command. Trains on FD001, scores the official FD001 test files once,
+and records the run in MLflow (D-12)."""
 import json
 import logging
 import os
@@ -8,16 +9,18 @@ import time
 from pathlib import Path
 
 import lightgbm as lgb
+import mlflow
 import numpy as np
 import pandas as pd
 import sklearn
 
 from engine_rul.baseline import health_sensors, healthy_baseline, normalise
 from engine_rul.config import load_config
-from engine_rul.data import SENSORS, assign_regime, holdout_sha256, load_cmapss
+from engine_rul.data import COLS, SENSORS, assign_regime, holdout_sha256, load_cmapss
 from engine_rul.features import features
 from engine_rul.model import fit, out_of_fold, save_bundle
 from engine_rul.scoring import scores
+from engine_rul.tracking import log_run
 
 logger = logging.getLogger(__name__)
 
@@ -60,26 +63,41 @@ def run(config):
         "train seconds (OOF + final fit)": round(train_seconds, 1),
         "holdout sha256": sha,
         "holdout unchanged": sha == config["holdout_sha256"],
+        "train data sha256": holdout_sha256([f"CMaps/train_{config['train_set']}.txt"]),
         "machine": platform.machine(),
         "versions": {"python": platform.python_version(), "lightgbm": lgb.__version__, "pandas": pd.__version__,
                      "scikit-learn": sklearn.__version__, "numpy": np.__version__},
     }
     bundle = {"model": model, "baseline": base1, "health": health, "feature_names": list(X1.columns),
               "rul_cap": config["rul_cap"], "window": config["window"], "holdout_sha256": sha}
-    return report, bundle
+    # One test engine's last flights, shaped like a POST /rul request: MLflow stores it as the model's input example
+    first = fd1[te].engine.iloc[0]
+    example = fd1[te & (fd1.engine == first).values][COLS[1:]].tail(config["window"]).reset_index(drop=True)
+    return report, bundle, example
 
 
 def main():
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     try:
         config = load_config()
-        report, bundle = run(config)
-        save_bundle(os.environ.get("MODEL_PATH", config["model_path"]), **bundle)
+        report, bundle, example = run(config)
+        model_path = os.environ.get("MODEL_PATH", config["model_path"])
+        save_bundle(model_path, **bundle)
         Path(config["report_path"]).parent.mkdir(parents=True, exist_ok=True)
         Path(config["report_path"]).write_text(json.dumps(report, indent=2))
         logger.info("test RMSE %.1f · PHM %.0f · late %.0f%% · OOF RMSE %.1f · trained in %.1fs",
                     report["test RMSE"], report["test PHM score (sum)"], 100 * report["test late share"],
                     report["OOF RMSE (capped, all cycles)"], report["train seconds (OOF + final fit)"])
+
+        # Where runs are recorded comes from the environment, never from the code (Session 2).
+        # MLFLOW_TRACKING_URI=none trains without tracking: for CI and the image build, where no server exists.
+        uri = os.environ.get("MLFLOW_TRACKING_URI", config["mlflow"]["tracking_uri"])
+        if uri.lower() == "none":
+            logger.warning("Tracking is off: this run is not recorded")
+        else:
+            mlflow.set_tracking_uri(uri)
+            mlflow.set_experiment(config["mlflow"]["experiment"])
+            log_run(config, report, model_path, example)
     except Exception:
         logger.exception("Training failed")
         sys.exit(1)

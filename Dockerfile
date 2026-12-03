@@ -16,8 +16,9 @@ COPY config ./config
 COPY data ./data
 RUN pip install --no-cache-dir --no-deps .
 
-# Train while the image is built: the image carries exactly one model, trained on this platform
-RUN rul-train
+# Train while the image is built: the image carries exactly one model, trained on this platform.
+# No tracking server exists during a build, so this run is not recorded (D-12)
+RUN MLFLOW_TRACKING_URI=none rul-train
 
 EXPOSE 8000
 CMD ["uvicorn", "engine_rul.service:app", "--host", "0.0.0.0", "--port", "8000"]

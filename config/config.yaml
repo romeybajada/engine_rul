@@ -36,3 +36,9 @@ report_path: "reports/train_metrics.json"
 # The frozen holdout: SHA-256 of test_FD001.txt + RUL_FD001.txt, concatenated (matches the notebook's 5c2b2cf46966…)
 holdout_files: ["CMaps/test_FD001.txt", "CMaps/RUL_FD001.txt"]
 holdout_sha256: "5c2b2cf469669e043e972de397538f97783753fddf6777265102a2ee61260563"
+
+# MLflow (Session 6, D-12). MLFLOW_TRACKING_URI in the environment overrides tracking_uri; "none" trains without tracking (CI, image build).
+mlflow:
+  tracking_uri: "http://localhost:5000"
+  experiment: "engine_rul"
+  model_name: "engine_rul"

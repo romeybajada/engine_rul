@@ -7,3 +7,6 @@ CREATE TABLE predictions (
     rul DOUBLE PRECISION NOT NULL,
     model_version TEXT NOT NULL
 );
+
+-- MLflow keeps its runs and registry in a second database on the same server (Session 6, D-12)
+CREATE DATABASE mlflow;

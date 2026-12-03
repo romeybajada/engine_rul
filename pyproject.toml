@@ -19,6 +19,7 @@ dependencies = [
     "uvicorn",
     "psycopg[binary]",
     "prometheus-client",
+    "mlflow-skinny==3.17.2",
 ]
 
 [project.optional-dependencies]
