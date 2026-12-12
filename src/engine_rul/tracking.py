@@ -69,6 +69,8 @@ def log_run(config, report, model_path, example):
             "train_data_sha256": report["train data sha256"],
             "holdout_sha256": report["holdout sha256"],
             "holdout_unchanged": str(report["holdout unchanged"]).lower(),
+            "gate_passed": str(report["gate passed"]).lower(),         # the registry registers only passing runs (D-13)
+            "gate_phm_max": config["gate"]["phm_max"],
             "machine": report["machine"],
             **{f"version_{k}": v for k, v in report["versions"].items()},
         })

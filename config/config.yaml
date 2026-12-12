@@ -42,3 +42,11 @@ mlflow:
   tracking_uri: "http://localhost:5000"
   experiment: "engine_rul"
   model_name: "engine_rul"
+
+# The quality gate (D-13, ADR 0003), scored on the frozen FD001 test files at each engine's last flight, on linux/amd64.
+gate:
+  metric: "phm"                 # the gate metric: PHM08 score, summed over the 100 test engines
+  phm_max: 325                  # = today's model drifting 5 cycles late (half a 10-cycle review); 95% interval top is 315
+  late_danger_cycles: 40        # listed at T = 50, reviewed every 10 cycles: > 40 late can fail before the next review
+  late_over_danger_max: 0       # safety floor: no engine more than 40 cycles late
+  rmse_max: 30                  # sanity check (task card C4): beat the no-model baseline's luckiest draw (30.35)

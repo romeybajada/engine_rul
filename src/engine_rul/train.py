@@ -18,6 +18,7 @@ from engine_rul.baseline import health_sensors, healthy_baseline, normalise
 from engine_rul.config import load_config
 from engine_rul.data import COLS, SENSORS, assign_regime, holdout_sha256, load_cmapss
 from engine_rul.features import features
+from engine_rul.gate import check, holdout_metrics
 from engine_rul.model import fit, out_of_fold, save_bundle
 from engine_rul.scoring import scores
 from engine_rul.tracking import log_run
@@ -51,6 +52,8 @@ def run(config):
     test = scores(pred_te[last_te], y_te_last, "LightGBM, rolling features")
     zone = fd1.rul.values[tr] <= 50
 
+    gate = holdout_metrics(pred_te[last_te], y_te_last, config["gate"]["late_danger_cycles"])
+    failures = check(gate, config["gate"])
     sha = holdout_sha256(config["holdout_files"])
     if sha != config["holdout_sha256"]:
         logger.error("the frozen holdout has changed: %s", sha)
@@ -63,6 +66,8 @@ def run(config):
         "train seconds (OOF + final fit)": round(train_seconds, 1),
         "holdout sha256": sha,
         "holdout unchanged": sha == config["holdout_sha256"],
+        "gate passed": not failures and sha == config["holdout_sha256"],
+        "gate failures": failures,
         "train data sha256": holdout_sha256([f"CMaps/train_{config['train_set']}.txt"]),
         "machine": platform.machine(),
         "versions": {"python": platform.python_version(), "lightgbm": lgb.__version__, "pandas": pd.__version__,
