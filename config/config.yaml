@@ -50,3 +50,10 @@ gate:
   late_danger_cycles: 40        # listed at T = 50, reviewed every 10 cycles: > 40 late can fail before the next review
   late_over_danger_max: 0       # safety floor: no engine more than 40 cycles late
   rmse_max: 30                  # sanity check (task card C4): beat the no-model baseline's luckiest draw (30.35)
+
+# The reproduction check (ADR 0002), also run by rul-gate: is this the model we think it is? On linux/amd64 the
+# holdout score must match the reference within the gate band (fail); elsewhere the info band only warns.
+reproduction:
+  reference: {rmse: 13.1659, phm: 238.05}     # linux/amd64, ADR 0002
+  gate_band: {rmse: 0.01, phm: 0.5}
+  info_band: {rmse: 0.25, phm: 13}

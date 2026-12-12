@@ -1,5 +1,6 @@
 """rul-gate: the quality gate (D-13, ADR 0003). Scores the trained bundle on the frozen FD001 test files and fails
-(exit 1) if the holdout changed or the model breaks a rule in config.yaml's `gate`. CI runs it after rul-train."""
+(exit 1) if the holdout changed, the model breaks a rule in config.yaml's `gate`, or, on linux/amd64, its score is
+not the reference model's (ADR 0002). CI runs it after rul-train."""
 import json
 import logging
 import os
@@ -51,6 +52,13 @@ def check(m, gate):
     return failures
 
 
+def reproduces(m, repro, official):
+    """Differences from ADR 0002's reference beyond the band: the gate band on the official platform, the info band elsewhere."""
+    band = repro["gate_band"] if official else repro["info_band"]
+    return [f"{k.upper()} {m[k]:.4f} is {m[k] - repro['reference'][k]:+.4f} from the reference {repro['reference'][k]} (band ±{band[k]})"
+            for k in ("rmse", "phm") if abs(m[k] - repro["reference"][k]) > band[k]]
+
+
 def main():
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     config = load_config()
@@ -63,9 +71,15 @@ def main():
     pred, true = holdout_predictions(load_bundle(os.environ.get("MODEL_PATH", config["model_path"])), config)
     m = holdout_metrics(pred, true, gate["late_danger_cycles"])
     failures = check(m, gate)
-    if platform.machine() not in ("x86_64", "AMD64"):
+    official = platform.machine() in ("x86_64", "AMD64")
+    drift = reproduces(m, config["reproduction"], official)
+    if official:
+        failures += [f"not the reference model: {d}" for d in drift]
+    else:
         logger.warning("Running on %s: the thresholds are set for linux/amd64 (ADR 0002), so this result is only indicative",
                        platform.machine())
+        for d in drift:
+            logger.warning("Outside the cross-platform band: %s", d)
     Path(REPORT).parent.mkdir(parents=True, exist_ok=True)
     Path(REPORT).write_text(json.dumps({"metrics": m, "gate": gate, "failures": failures, "passed": not failures,
                                         "machine": platform.machine(), "holdout sha256": sha}, indent=2))

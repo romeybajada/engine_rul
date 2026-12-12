@@ -33,3 +33,19 @@ def test_late_over_danger_counts_only_late_errors():
     # 41 late counts; 41 early and exactly 40 late do not
     m = holdout_metrics([141, 59, 140], [100, 100, 100], danger=40)
     assert m["late_over_danger"] == 1
+
+
+REPRO = load_config()["reproduction"]
+
+
+def test_reference_model_reproduces_on_the_official_platform():
+    from engine_rul.gate import reproduces
+    assert reproduces({"rmse": 13.1659, "phm": 238.046}, REPRO, official=True) == []
+
+
+def test_a_silent_change_fails_on_the_official_platform_but_only_warns_elsewhere():
+    # a change of 0.05 RMSE passes the quality gate easily, but it is not the same model
+    from engine_rul.gate import reproduces
+    changed = {"rmse": 13.2159, "phm": 238.05}
+    assert len(reproduces(changed, REPRO, official=True)) == 1
+    assert reproduces(changed, REPRO, official=False) == []

@@ -47,6 +47,12 @@ The gate fails if any of these holds (`rul-gate`, thresholds in `config/config.y
 4. **Sanity check: RMSE > 30.** Kept because the task card asks for RMSE and a manager reads cycles. 30 is below the
    no-model baseline's luckiest bootstrap draw (30.35). It catches a broken model, not a drift; PHM fires first.
 
+5. **Reproduction (ADR 0002): on `linux/amd64`, a score more than ±0.01 RMSE or ±0.5 PHM from the reference
+   (13.1659 / 238.05).** Rules 2–4 ask "is the model good enough?"; this asks "is it the model we think it is?". It
+   catches a silent change (for example a library update) that still passes rules 2–4. A deliberate model change
+   re-baselines the reference in ADR 0002 and config, in its own commit; the band is never widened. On other
+   platforms the ±0.25 / ±13 band only warns.
+
 Each training run is tagged `gate_passed` in MLflow, and only passing runs may be registered (Session 06).
 
 ## Consequences
