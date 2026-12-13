@@ -18,7 +18,7 @@ So a prediction **more than 40 cycles late** can cause an in-service failure (�
 | Metric | Given model | 95% interval | No-model baseline (fleet-average life) |
 |---|---|---|---|
 | RMSE (cycles) | 13.17 | 11.13 – 15.15 | 36.79 (30.35 – 42.80) |
-| PHM score (sum) | 238 | 171.9 – 315.5 | 23,170 (4,391 – 54,987) |
+| PHM score (sum) | 238 | 171.9 – 315.4 | 23,170 (4,391 – 54,987) |
 | Late share | 59% | 49% – 68% | 54% |
 | Engines > 40 cycles late | 0 (worst: 30.8 late) | 0 – 0 | 12 (6 – 19) |
 
@@ -67,6 +67,16 @@ Each training run is tagged `gate_passed` in MLflow, and only passing runs may b
   review interval; the interval check was done afterwards, and the score was never improved to pass.
 - **Platform:** the thresholds hold on `linux/amd64`. On the Mac the same model scores 226 (interval top 296), so a
   local `rul-gate` warns that its result is only indicative.
+
+## Evidence
+- **Gate table:** MLflow run `60a99d43ab0644c395fc5471b13a3e99` (linux/amd64, commit `7f5c7b5`); Mac `b949eba91a5044f8b9f0423d827d04ae`.
+  Training on linux/amd64: `dcc152bee21c4ce0ad8e1b6c73db21ff`.
+- **CI passing** (main, `47d3f95`): https://github.com/romeybajada/engine_rul/actions/runs/49043166782 —
+  RMSE 13.1659, PHM 238.0455 on a real x86 CPU, matching the emulated reference to four decimals.
+- **CI failing** (branch `raise-rul-cap-140`, `245c07d`, not merged): https://github.com/romeybajada/engine_rul/actions/runs/49043483375 —
+  raising `rul_cap` to 140, meant to reach the 11 test engines above 125, gave PHM 327.8 > 325 (RMSE 14.13, 67% late),
+  and failed the reproduction check by +89.7 PHM. The quality gate caught it by 2.8 points, the accepted risk above.
+- **Correctly let through** (no change to four decimals): `n_jobs` 1/2/4/−1; numpy 2.5.5, scikit-learn 1.10.0, pandas 3.1.2.
 
 ## Alternatives rejected
 - **RMSE as the gate metric:** symmetric. A model drifting 5 cycles late (the dangerous direction) moves it by
