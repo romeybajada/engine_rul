@@ -57,3 +57,13 @@ reproduction:
   reference: {rmse: 13.1659, phm: 238.05}     # linux/amd64, ADR 0002
   gate_band: {rmse: 0.01, phm: 0.5}
   info_band: {rmse: 0.25, phm: 13}
+
+# The drift plan (D-16, Entry 2). A replay: the FD001 fleet enters in weeks 0-19, the FD002 fleet joins from shift_week.
+induction_threshold: 50          # T: list an engine at predicted RUL <= 50 (notebook Section 4, A-07)
+monitoring:
+  shift_week: 30                 # FD002 engines enter in weeks [shift_week, shift_week + entry_weeks)
+  envelope_alert: 0.05           # ALERT: > 5% of a week's flights outside the training regimes (normal: 0.0%)
+  psi_alert: 1.0                 # BACKSTOP: PSI of predicted RUL on young engines > 1.0 (normal max 0.49)
+  young_cycles: 40               # "young" = the first 40 cycles of life (notebook Section 6)
+  psi_min_flights: 100           # compute the backstop only in weeks with >= 100 young flights
+  step1_weeks: 2                 # retraining trigger, step 1: the alert holds this many weeks in a row

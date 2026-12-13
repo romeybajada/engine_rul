@@ -23,7 +23,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pandera", "ruff", "httpx"]
+dev = ["pytest", "pandera", "ruff", "httpx", "matplotlib"]
 
 [project.scripts]
 rul-train = "engine_rul.train:main"

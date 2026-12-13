@@ -1,4 +1,4 @@
-# Full lock: every package, hidden dependencies included, from a clean Python 3.12 venv (2026-11-15; serving packages added 2026-11-16, monitoring 2026-11-17, MLflow client 2026-12-03).
+# Full lock: every package, hidden dependencies included, from a clean Python 3.12 venv (2026-11-15; serving packages added 2026-11-16, monitoring 2026-11-17, MLflow client 2026-12-03, matplotlib for the drift figure 2026-12-13).
 # Direct dependencies match the notebook's printed versions (numpy 2.5.4, pandas 3.1.0, lightgbm 4.7.0, scikit-learn 1.9.1).
 annotated-doc==0.0.6
 annotated-types==0.8.0
@@ -9,9 +9,12 @@ cffi==2.1.1
 charset-normalizer==3.5.2
 click==8.5.1
 cloudpickle==3.1.2
+contourpy==1.4.0
 cryptography==51.0.0
+cycler==0.12.1
 databricks-sdk==0.172.0
 fastapi==0.163.1
+fonttools==4.69.1
 gitdb==4.0.12
 GitPython==3.2.1
 google-auth==2.63.2
@@ -24,7 +27,9 @@ iniconfig==2.3.1
 joblib==1.6.0
 kagglehub==1.0.3
 kagglesdk==0.1.38
+kiwisolver==1.5.1
 lightgbm==4.7.0
+matplotlib==3.11.2
 mlflow-skinny==3.17.2
 mypy_extensions==1.2.0
 narwhals==2.28.0
@@ -36,6 +41,7 @@ opentelemetry-semantic-conventions==0.66b2
 packaging==26.3
 pandas==3.1.0
 pandera==0.36.0
+pillow==13.0.0
 pluggy==1.7.0
 prometheus_client==0.26.0
 protobuf==7.36.2
@@ -48,6 +54,7 @@ pycparser==3.12
 pydantic==2.14.3
 pydantic_core==2.50.4
 Pygments==2.21.0
+pyparsing==3.3.3
 pytest==9.2.0
 python-dateutil==4.0.0
 python-dotenv==1.2.4
