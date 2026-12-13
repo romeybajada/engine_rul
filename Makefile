@@ -1,4 +1,4 @@
-.PHONY: install data lint test validate train gate ci serve
+.PHONY: install data lint test validate train gate ci register serve
 
 install:
 	python3 -m pip install -r requirements.txt
@@ -26,6 +26,10 @@ gate:
 
 # Session 05: lint, tests, data validation, then the gate, in that order. CI runs this on every push.
 ci: lint test validate train gate
+
+# Train, then register that run: refused unless it passed the gate, from committed code, on linux/amd64 (D-15)
+register: train
+	rul-registry register
 
 serve:
 	uvicorn engine_rul.service:app --port 8000

@@ -30,6 +30,7 @@ rul-train = "engine_rul.train:main"
 rul-validate = "engine_rul.validate:main"
 rul-fetch = "engine_rul.fetch:main"
 rul-gate = "engine_rul.gate:main"
+rul-registry = "engine_rul.registry:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

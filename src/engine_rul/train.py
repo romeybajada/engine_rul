@@ -1,5 +1,6 @@
 """rul-train: the notebook's Section 3 as a command. Trains on FD001, scores the official FD001 test files once,
 and records the run in MLflow (D-12)."""
+import argparse
 import json
 import logging
 import os
@@ -81,10 +82,20 @@ def run(config):
     return report, bundle, example
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Train the given model on FD001 and record the run in MLflow.")
+    parser.add_argument("--seed", type=int, help="override seed from config.yaml for this run (Entry 2, D-15)")
+    parser.add_argument("--rul-cap", type=int, help="override rul_cap from config.yaml for this run (D-14's blocked change)")
+    args = parser.parse_args(argv)
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     try:
-        config = load_config()
+        config = dict(load_config())         # a copy: load_config is cached, and an override must not leak into it
+        if args.seed is not None:
+            config["seed"] = args.seed
+        if args.rul_cap is not None:
+            config["rul_cap"] = args.rul_cap
+        if args.seed is not None or args.rul_cap is not None:
+            logger.warning("Overrides for this run: seed %s, rul_cap %s (config.yaml unchanged)", config["seed"], config["rul_cap"])
         report, bundle, example = run(config)
         model_path = os.environ.get("MODEL_PATH", config["model_path"])
         save_bundle(model_path, **bundle)
