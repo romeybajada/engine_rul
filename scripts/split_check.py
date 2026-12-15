@@ -84,7 +84,8 @@ def main():
                                     "oof_rmse_last50": row["OOF RMSE (true RUL <= 50)"],
                                     "neighbour_in_train": row["held-out flights with a neighbour in training"]})
                 mlflow.set_tags({"git_commit": commit, "git_dirty": dirty, "purpose": "split_check (D-11)",
-                                 "train_data_sha256": holdout_sha256([f"CMaps/train_{config['train_set']}.txt"])})
+                                 "train_data_sha256": holdout_sha256([f"CMaps/train_{config['train_set']}.txt"]),
+                                 "holdout_sha256": config["holdout_sha256"]})
                 row["mlflow run"] = run.info.run_id
         table.append(row)
 

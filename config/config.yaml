@@ -33,7 +33,10 @@ data_dir: "data"
 model_path: "models/model.joblib"
 report_path: "reports/train_metrics.json"
 
-# The frozen holdout: SHA-256 of test_FD001.txt + RUL_FD001.txt, concatenated (matches the notebook's 5c2b2cf46966…)
+# The frozen holdout: SHA-256 of test_FD001.txt + RUL_FD001.txt, concatenated (matches the notebook's 5c2b2cf46966…).
+# C-MAPSS has no calendar, so there is no start date: the holdout is 100 engines unseen in training, frozen on
+# 2026-11-15 in commit 2472162 (D-11).
+holdout_frozen: {date: "2026-11-15", commit: "2472162"}
 holdout_files: ["CMaps/test_FD001.txt", "CMaps/RUL_FD001.txt"]
 holdout_sha256: "5c2b2cf469669e043e972de397538f97783753fddf6777265102a2ee61260563"
 
