@@ -4,10 +4,12 @@
                                         gate, came from committed code and trained on linux/amd64
   rul-registry alias champion 2         point the champion alias at version 2
   rul-registry show                     list versions, their metrics and aliases
+  rul-registry card 1                   attach docs/model_card.md to version 1 (its description), once committed
 """
 import argparse
 import logging
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -15,7 +17,7 @@ import mlflow
 from mlflow import MlflowClient
 
 from engine_rul.config import load_config
-from engine_rul.tracking import LAST_RUN
+from engine_rul.tracking import LAST_RUN, git
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +52,28 @@ def register(client, name, run_id=None):
     return 0
 
 
+def card_refusal(porcelain):
+    """An attached card must be traceable to a commit, like the model it describes."""
+    if porcelain:
+        return "the card has uncommitted changes: commit it first, so the attached text matches a commit"
+    return None
+
+
+def card(client, name, version, path):
+    try:
+        reason = card_refusal(git("status", "--porcelain", "--", path))
+        commit = git("log", "-1", "--format=%H", "--", path)
+    except (OSError, subprocess.CalledProcessError):
+        reason, commit = "git is not available here", ""
+    if reason or not commit:
+        logger.error("Card %s not attached: %s", path, reason or "it was never committed")
+        return 1
+    client.update_model_version(name, version, description=Path(path).read_text())
+    client.set_model_version_tag(name, version, "model_card_commit", commit)
+    logger.info("Attached %s (commit %s) to %s version %s", path, commit[:7], name, version)
+    return 0
+
+
 def show(client, name):
     if not client.search_registered_models(filter_string=f"name='{name}'"):
         logger.error("No model called %s is registered yet: run rul-registry register", name)
@@ -74,6 +98,9 @@ def main(argv=None):
     alias.add_argument("name")
     alias.add_argument("version")
     sub.add_parser("show")
+    crd = sub.add_parser("card")
+    crd.add_argument("version")
+    crd.add_argument("--path", default="docs/model_card.md")
     args = parser.parse_args(argv)
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     config = load_config()
@@ -87,6 +114,8 @@ def main(argv=None):
         client.set_registered_model_alias(name, args.name, args.version)
         logger.info("%s@%s -> version %s (was %s)", name, args.name, args.version, previous or "unset")
         sys.exit(0)
+    if args.command == "card":
+        sys.exit(card(client, name, args.version, args.path))
     sys.exit(show(client, name))
 
 

@@ -1,4 +1,4 @@
-from engine_rul.registry import refusal
+from engine_rul.registry import card_refusal, refusal
 
 GOOD = {"gate_passed": "true", "git_dirty": "false", "machine": "x86_64"}
 
@@ -21,3 +21,11 @@ def test_a_mac_run_is_refused():
 
 def test_a_run_without_the_tags_is_refused():
     assert refusal({}) is not None
+
+
+def test_a_committed_card_may_be_attached():
+    assert card_refusal("") is None
+
+
+def test_an_edited_card_is_refused():
+    assert "uncommitted" in card_refusal(" M docs/model_card.md")

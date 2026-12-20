@@ -1,0 +1,184 @@
+# Model card: engine_rul version 1
+
+| | |
+|---|---|
+| Model | `engine_rul`, version 1, alias `champion` |
+| What it predicts | How many more flights a turbofan engine can make before it fails (its remaining useful life, RUL) |
+| Algorithm | LightGBM regression on rolling sensor features, seed 3217 |
+| Trained from | Run `6604d5bad8d94fb693f3755791a1458a`, commit `a788527`, on linux/amd64 |
+| Owner | Romey Bajada (the provider) |
+| Deployer | The airline's CAMO |
+| Card written | 15-12-2026 |
+
+## Intended use
+
+**Who uses it, and for what.** Planners in the airline's CAMO, the organisation that manages
+its engines' airworthiness. Every week they review the fleet and fill up to 4 extra hangar
+slots. The model predicts how many flights each engine has left before it fails, and the
+weekly list shows every engine it predicts at 50 flights or fewer, lowest first. A prediction
+of 30 means that engines whose sensors looked like this one's usually had about 30 flights
+left, give or take about 13. It is an estimate, not a promise for one engine.
+
+**A tool, not a replacement.** The model only sees 21 sensors and 3 flight settings over the
+last 30 flights. It knows nothing about an engine's maintenance history, inspection findings
+or recent repairs, and the planner and certifying staff do. The model helps decide *which*
+engine goes into the hangar first. Whether an engine is fit to fly is always decided by
+certifying staff.
+
+**It must not be used for:**
+
+- **Replacing or relaxing required maintenance.** That covers mandatory inspections such as
+  the borescope, life-limited parts and airworthiness directives. If the model replaced any of
+  these, it would become a safety component, high-risk under the EU AI Act, and the CAMO would
+  become its provider (Article 25).
+- **Engines flying in conditions it has never seen.** It learned from engines in one set of
+  flight conditions. The service refuses other conditions with an error (HTTP 422) rather than
+  guessing.
+- **A go / no-go decision for a single engine.**
+
+## Data
+
+| | Training | Holdout |
+|---|---|---|
+| Files | `train_FD001.txt` | `test_FD001.txt` and `RUL_FD001.txt` |
+| Engines | 100 engines run until they failed (20,631 flights) | 100 other engines, stopped part-way through their life, with their true remaining life in a separate file |
+| SHA-256 | `963b5e22825b...` (full value: `train_data_sha256` tag on the run) | `5c2b2cf469669e043e972de397538f97783753fddf6777265102a2ee61260563` |
+| Frozen | | 15 November 2026, commit `2472162` |
+
+**Where the data comes from.** NASA's C-MAPSS simulator (Saxena and Goebel, 2008),
+downloaded from Kaggle (`behrad3d/nasa-cmaps`, licence CC0). The engines are **simulated**.
+No real aircraft, airline or person is in the data.
+
+**What the data covers.** One set of flight conditions and one way of wearing out (the
+high-pressure compressor). Real engines fly in many conditions and fail in many ways.
+
+**What the data lacks.** There are no dates, only flight numbers, so we assume 10 flights
+make one week. There is no maintenance history, and no sensor faults or differences between
+operators. Seven of the 21 sensors never change in this dataset, so the model ignores them.
+
+**Known errors in the documentation.** The dataset's readme says there are 26 sensors, but
+there are 21. It also swaps the engine counts of one of the other datasets (FD004). The
+paper that defines the score prints its two constants the wrong way round. We follow its
+Figure 9, where late predictions cost more than early ones.
+
+**Labels arrive late, and not always.** The true remaining life of an engine is only known
+once it fails. In the holdout it comes from a separate file. In service, a good plan takes
+engines into the hangar **before** they fail, so their true life is rarely seen. Any data
+collected for retraining will therefore be missing the engines the model handled well.
+
+**Checking the data.** To check that a copy of the holdout is the frozen one, run
+`rul-validate`. It recomputes the SHA-256 of the two holdout files and stops if it differs
+from the value in `config/config.yaml`.
+
+## Metrics
+
+Scored once on the frozen holdout, at the last flight of each of the 100 test engines, on
+linux/amd64. The intervals come from redrawing the 100 engines 2,000 times.
+
+| Metric | Model (95 % interval) | No model: predict the fleet's average life | Gate |
+|---|---|---|---|
+| PHM score (gate metric) | 238 (172 to 315) | 23,170 | 325 or less |
+| Engines predicted more than 40 flights late | 0 (the worst was 30.8 late) | 12 | none |
+| RMSE, in flights | 13.17 (11.1 to 15.2) | 36.8 | 30 or less |
+| Share of predictions that are late | 59 % (49 to 68 %) | 54 % | not gated |
+
+**Why the PHM score is the gate.** A late prediction says an engine has more life than it
+really has. That is the dangerous mistake, because it can leave an engine off the list until
+it fails in service, at about €300k. An early prediction only wastes some life, at about
+€1.5k a flight. The PHM score punishes late predictions much more than early ones, and RMSE
+treats them the same. If every prediction drifted 5 flights late, RMSE would only rise from
+13.17 to 14.28, well within its own noise, but the PHM score would rise from 238 to 325.
+
+**Where the threshold came from.** The list is reviewed every 10 flights. The threshold of
+325 is this model drifting 5 flights late, half a review interval. It was set from the
+planning rule, not from the score, and it sits just above the top of today's interval (315),
+so an equally good retrain does not fail by bad luck. Retrains with other seeds scored 235 to
+239.
+
+**The 40-flight safety floor.** An engine predicted at 51 is not listed. If it really has 10
+flights or fewer, it fails before the next review. So any engine predicted more than 40
+flights late fails the gate on its own.
+
+**Do not trust a random split.** If the flights are shuffled before they are split, the
+RMSE comes out at 6.18, twice too optimistic. Neighbouring flights of the same engine end up
+on both sides, and they are almost identical. Split by engine, the honest figure is 12.33.
+
+## Limitations
+
+- **It cannot tell how young an engine is.** Early in life, an engine's sensors look healthy
+  whether it has 150 or 300 flights left. The model was therefore trained to say "125 or more"
+  for any healthy engine. The 11 test engines with more than 125 flights left have an RMSE of
+  21.95, against 11.63 for the other 89.
+- **It leans late.** 59 % of its predictions are late, which is the more dangerous direction.
+  The 50-flight listing rule and the gate absorb this, but nobody should read a single
+  prediction as exact.
+- **One set of conditions, one way of failing.** On a fleet that flies in six sets of
+  conditions (FD002), the frozen model's RMSE is 46.8, and its weekly list goes quiet while
+  engines fail. A new way of wearing out under the same conditions would not set off the
+  conditions check under Monitoring.
+- **Simulated engines.** Real engines have maintenance history, sensor faults and
+  differences between operators that the simulator does not have.
+- **A small holdout.** With 100 test engines, the gate can just tell a 5-flight late drift
+  from luck. Anything smaller goes unnoticed.
+
+## Monitoring
+
+**What to watch.** The share of each week's flights that come from flight conditions the
+model has never seen. In normal weeks it is 0 %. The service also counts the requests it
+refuses (HTTP 422) for the same reason.
+
+**When to act.**
+
+| Signal | Trigger | Action |
+|---|---|---|
+| Unfamiliar flight conditions | More than 5 % of a week's flights | Alert. Two weeks running: retrain, step 1 |
+| Predictions on young engines shift | PSI above 1.0, in weeks with at least 100 young-engine flights (normally 0.49 or less) | Alert. Catches changes the conditions check cannot see |
+| The weekly list | Far fewer engines due than usual (normally about 8 a week) | Investigate. A quiet list is an alarm too |
+
+**Why not watch the model's error?** The true life of an engine is only known once it fails,
+weeks or months later. In a replay where a six-condition fleet (FD002) joined the FD001
+fleet, the model's error was at its best while 43 % of flights came from unfamiliar
+conditions, because the only engines it could be scored on were old FD001 ones. The
+conditions alert fired 13 weeks before the first new engine failed
+(`docs/monitoring/drift.png`).
+
+**Retraining.** Step 1 needs no labels. Build a healthy baseline for each new set of flight
+conditions from the new engines' first flights. In the replay, this cut the new fleet's
+failures from 82 to 10. Step 2 is a full retrain, once enough failures and shop findings
+from the new fleet have arrived. Both go through the gate and the registry like any other
+model.
+
+## Rollback
+
+**Who may move the champion alias.** The ML engineer proposes a new champion, and only runs
+that passed the gate, came from committed code and were trained on linux/amd64 can be
+registered. The CAMO planning lead approves a promotion. The engineer on call may roll back
+without approval, because a rollback returns to a version that was already approved.
+
+**How to roll back in the registry.** From the project folder, with the virtual environment
+active and MLflow running:
+
+```bash
+rul-registry show                 # which version holds which alias
+rul-registry alias champion 2     # point champion at version 2
+```
+
+Versions never change. Only the alias moves.
+
+**How to roll back what is served.** The API serves the model that was built into its
+Docker image (`engine-rul:<tag>`), not the registry's champion. To roll back production,
+redeploy the previous image tag, then check `GET /health`. Its `model_version` must match the
+expected bundle hash.
+
+
+
+
+
+
+
+
+
+# Peer review section
+1. Manager: could you decide whether to use the model from this alone? What's missing?
+2. Regulator: is the intended use, and what it must never be used for, clear?
+3. Engineer on call: could you roll it back using only what's written? Walk me through the steps you'd take.
