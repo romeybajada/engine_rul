@@ -8,7 +8,7 @@
 | Trained from | Run `6604d5bad8d94fb693f3755791a1458a`, commit `a788527`, on linux/amd64 |
 | Owner | Romey Bajada (the provider) |
 | Deployer | The airline's CAMO |
-| Card written | 15-12-2026 |
+| Card written | 15-12-2026; revised 20-12-2026 after a peer review |
 
 ## Intended use
 
@@ -24,6 +24,23 @@ last 30 flights. It knows nothing about an engine's maintenance history, inspect
 or recent repairs, and the planner and certifying staff do. The model helps decide *which*
 engine goes into the hangar first. Whether an engine is fit to fly is always decided by
 certifying staff.
+
+**What it saves against a fixed schedule.** Without a model, the simplest plan removes every engine at a fixed
+age. In a simulation of the 100 training engines, removing each at 150 flights cost about €118.5k per engine;
+the model's weekly list cost €38.7k, with 2 failures in service per 100 engines. On fresh simulated calendars,
+that is about €7.0M saved per 100 engines (€5.5M to €9.3M). This compares against a fixed age, not against an
+airline's real maintenance programme, which the data does not include.
+
+**When more engines are due than there are slots.** The list normally has about 8 engines due a week, and there
+are 4 extra slots. The planner fills them lowest prediction first, the rule every result in this card assumes,
+and may swap an engine for a reason from its maintenance history, recording why. Engines without a slot stay
+on next week's list. If one of them is predicted at 10 flights or fewer, it could fail before the next review,
+so the planner escalates it to the CAMO planning lead, who decides on an extra slot.
+
+**Classification: not high-risk, as intended.** Under the EU AI Act, an aviation product's AI is high-risk only
+if it is a safety component (Article 6(1), Annex I Section B). This model is not one: it ranks engines for
+extra hangar slots on top of the approved maintenance programme, and mandatory inspections, life limits and
+certifying staff still catch an engine it misses. Maintenance planning is not an Annex III use either.
 
 **It must not be used for:**
 
@@ -109,13 +126,14 @@ on both sides, and they are almost identical. Split by engine, the honest figure
   whether it has 150 or 300 flights left. The model was therefore trained to say "125 or more"
   for any healthy engine. The 11 test engines with more than 125 flights left have an RMSE of
   21.95, against 11.63 for the other 89.
-- **It leans late.** 59 % of its predictions are late, which is the more dangerous direction.
-  The 50-flight listing rule and the gate absorb this, but nobody should read a single
-  prediction as exact.
+- **It may lean late.** 59 % of its predictions are late, the more dangerous direction. But the
+  95 % interval (49 to 68 %) includes 50 %, and predicting the fleet's average life gives 54 %,
+  so the data cannot yet tell a lean from luck. The 50-flight listing rule and the gate guard
+  against late predictions either way, and nobody should read a single prediction as exact.
 - **One set of conditions, one way of failing.** On a fleet that flies in six sets of
   conditions (FD002), the frozen model's RMSE is 46.8, and its weekly list goes quiet while
-  engines fail. A new way of wearing out under the same conditions would not set off the
-  conditions check under Monitoring.
+  engines fail. A new way of wearing out under the same conditions (FD003) does not set off the
+  conditions alert; Alert 2 under Monitoring caught it first.
 - **Simulated engines.** Real engines have maintenance history, sensor faults and
   differences between operators that the simulator does not have.
 - **A small holdout.** With 100 test engines, the gate can just tell a 5-flight late drift
@@ -123,28 +141,33 @@ on both sides, and they are almost identical. Split by engine, the honest figure
 
 ## Monitoring
 
-**What to watch.** The share of each week's flights that come from flight conditions the
-model has never seen. In normal weeks it is 0 %. The service also counts the requests it
-refuses (HTTP 422) for the same reason.
+**What to watch, and when to act.** All alerts go to the engineer on call and the CAMO planning lead.
+"Young engines" are those in their first 40 flights, whose sensors should look healthy.
 
-**When to act.**
+| Alert | Trigger | Normal weeks | Action |
+|---|---|---|---|
+| 1. Unfamiliar flight conditions | More than 5 % of a week's flights from conditions the model never saw | 0 % | Two weeks running: retrain, step 1. The service also refuses these flights (HTTP 422) |
+| 2. Young engines' health shifts | PSI of `s3_mean`, the top input feature, on young engines above 1.0, two weeks running | 0.43 or less (2.62 once, in the fleet's launch week, hence two weeks) | Borescope the flagged engines; their findings are the first labels for step 2 |
+| 3. The list goes quiet | Fewer than 2 engines due, two weeks running, while the fleet is flying | 5 or more once the fleet has matured (median 8) | Investigate: the model may be failing silently, by asking for nothing |
+| Backstop | PSI of the predictions on young engines above 1.0 | 0.28 or less | Investigate |
 
-| Signal | Trigger | Action |
-|---|---|---|
-| Unfamiliar flight conditions | More than 5 % of a week's flights | Alert. Two weeks running: retrain, step 1 |
-| Predictions on young engines shift | PSI above 1.0, in weeks with at least 100 young-engine flights (normally 0.49 or less) | Alert. Catches changes the conditions check cannot see |
-| The weekly list | Far fewer engines due than usual (normally about 8 a week) | Investigate. A quiet list is an alarm too |
+Alert 3 is the last line: in the FD002 replay below it fires in week 41, three weeks before the first failure and ten
+weeks after Alert 1. The replay's fleet started all at once, so its normal weeks are not a steady fleet's;
+re-set the threshold from the real fleet's first months.
 
 **Why not watch the model's error?** The true life of an engine is only known once it fails,
 weeks or months later. In a replay where a six-condition fleet (FD002) joined the FD001
 fleet, the model's error was at its best while 43 % of flights came from unfamiliar
 conditions, because the only engines it could be scored on were old FD001 ones. The
 conditions alert fired 13 weeks before the first new engine failed
-(`docs/monitoring/drift.png`).
+(`docs/monitoring/drift.png`). When a fleet with a new way of wearing out (FD003) joined instead, Alert 1 never
+fired and failures rose from 2 to 11 per 100 engines. Alert 2 fired in week 35, 20 weeks before the first
+failure (`docs/monitoring/drift_FD003.png`). Its rule was set after seeing FD003, so it still needs testing on
+another shift.
 
 **Retraining.** Step 1 needs no labels. Build a healthy baseline for each new set of flight
 conditions from the new engines' first flights. In the replay, this cut the new fleet's
-failures from 82 to 10. Step 2 is a full retrain, once enough failures and shop findings
+failures from 99 to 10 per 100 engines (€298k to €61k per engine). Step 2 is a full retrain, once enough failures and shop findings
 from the new fleet have arrived. Both go through the gate and the registry like any other
 model.
 
@@ -152,7 +175,8 @@ model.
 
 **Who may move the champion alias.** The ML engineer proposes a new champion, and only runs
 that passed the gate, came from committed code and were trained on linux/amd64 can be
-registered. The CAMO planning lead approves a promotion. The engineer on call may roll back
+registered. A candidate must also beat the champion on a paired test over the same holdout engines, because
+the gate's threshold alone let a worse model through. The CAMO planning lead approves a promotion. The engineer on call may roll back
 without approval, because a rollback returns to a version that was already approved.
 
 **Which version is which.** Every registered version passed the gate and was trained on linux/amd64, so
@@ -182,16 +206,3 @@ without `MODEL_PATH`; `/health` then reports `02b993c116cf`. Versions never chan
 
 **Tested** on 20-12-2026: version 1 → 2 → 1, and `/health` reported `02b993c116cf`, `9d35e81d8dab`, then
 `02b993c116cf`.
-
-
-
-
-
-
-
-
-
-# Peer review section
-1. Manager: could you decide whether to use the model from this alone? What's missing?
-2. Regulator: is the intended use, and what it must never be used for, clear?
-3. Engineer on call: could you roll it back using only what's written? Walk me through the steps you'd take.
