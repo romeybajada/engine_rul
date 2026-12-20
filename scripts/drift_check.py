@@ -214,6 +214,7 @@ def main():
     shift = parser.parse_args().shift
     suffix = "" if shift == "FD002" else f"_{shift}"
     fig_path, report_path = f"docs/monitoring/drift{suffix}.png", f"reports/drift_check{suffix}.json"
+    commit, dirty = git_state()          # before the figure is written: the figure is tracked, so writing it dirties the tree
     config = load_config()
     bundle = load_bundle(os.environ.get("MODEL_PATH", config["model_path"]))
     cm = load_cmapss()
@@ -224,7 +225,6 @@ def main():
     out_fixed = timeline(config, bundle, cm, shift, fixed=True)[2] if len(others) else None
     s = summarise(config, t, fail_week, entry, out, out_fixed, ids, shift, top_feature(bundle))
     figure(config, t, s, fig_path)
-    commit, dirty = git_state()
     report = {"summary": s, "git commit": commit, "git dirty": dirty, "figure": fig_path, "machine": platform.machine(),
               "weekly": t.reset_index().round(4).to_dict(orient="records")}
 
