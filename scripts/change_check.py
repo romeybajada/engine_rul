@@ -55,7 +55,8 @@ def main():
     for cap in CAPS:
         for seed in SEEDS:
             run = latest_run(client, exp.experiment_id, seed, cap)
-            bundle = load_bundle(Path(mlflow.artifacts.download_artifacts(run.data.tags["model_uri"])) / "artifacts" / "model.joblib")
+            logged = Path(mlflow.artifacts.download_artifacts(run.data.tags["model_uri"])) / "artifacts"
+            bundle = load_bundle(next(logged.glob("*.joblib")))         # named after MODEL_PATH at training time
             pred, true = holdout_predictions(bundle, config)
             preds[(cap, seed)] = pred
             e = pred - true
