@@ -5,8 +5,9 @@ with their out-of-fold predictions, then 100 FD002 engines (six flight regimes) 
 frozen FD001 model, under one weekly induction plan (predicted RUL <= 50, four hangar slots). Per week:
   inputs   share of flights outside the training regimes (the alert), and PSI of the model's top input feature on
            young engines
-  output   PSI of predicted RUL on young engines (the backstop)
-  metric   RMSE of that week's predictions, true RUL <= 125: known only in hindsight, when engines fail or are inspected
+  output   PSI of predicted RUL on young engines (shown for comparison; Alert 2 uses the input PSI)
+  metric   mean PHM score of that week's predictions (the gate metric, per flight because the number scored varies),
+           true RUL <= 125: known only in hindsight, when engines fail or are inspected. RMSE stays in the report
   planner  engines due per week, and unscheduled failures: what the planner actually sees, and when labels arrive
 Also replays FD002 with step 1 of the retraining trigger in place (a per-regime healthy baseline, no labels).
 
@@ -35,6 +36,7 @@ from engine_rul.data import assign_regime, load_cmapss  # noqa: E402
 from engine_rul.features import features  # noqa: E402
 from engine_rul.model import load_bundle, out_of_fold  # noqa: E402
 from engine_rul.policy import CHECK_EVERY, policy_cost, psi, simulate, weekly_rows  # noqa: E402
+from engine_rul.scoring import phm_score  # noqa: E402
 from engine_rul.tracking import git_state  # noqa: E402
 
 MIN_FLIGHTS = 50       # weeks with fewer flights (the fleet's last stragglers) are left off the rate and RMSE lines
@@ -90,6 +92,7 @@ def weekly_table(config, bundle, fleet, entry, out, wk, o1):
         "psi_young": young.groupby("week").pred.apply(lambda p: psi(ref.pred.values, p.values) if len(p) >= mon["psi_min_flights"] else np.nan),
         "psi_feature_young": young.groupby("week").feat.apply(lambda p: psi(ref.feat.values, p.values) if len(p) >= mon["psi_min_flights"] else np.nan),
         "rmse_hindsight": zone.groupby("week").apply(lambda d: float(np.sqrt(np.mean((d.pred - d.rul) ** 2)))),
+        "phm_hindsight": zone.groupby("week").apply(lambda d: float(phm_score((d.pred - d.rul).values).mean())),
         "scored_flights": zone.groupby("week").size(),
         "engines_due": wk.inducted + wk.queued,
         "failures": wk.failed,
@@ -124,6 +127,8 @@ def summarise(config, t, fail_week, entry, out, out_fixed, ids, shift, top):
                                               "max psi_feature_young": round(float(pre.psi_feature_young.max()), 2),
                                               "rmse_hindsight range": [round(float(pre.rmse_hindsight[pre.scored_flights >= MIN_FLIGHTS].min()), 1),
                                                                         round(float(pre.rmse_hindsight[pre.scored_flights >= MIN_FLIGHTS].max()), 1)],
+                                              "phm_hindsight range": [round(float(pre.phm_hindsight[pre.scored_flights >= MIN_FLIGHTS].min()), 2),
+                                                                       round(float(pre.phm_hindsight[pre.scored_flights >= MIN_FLIGHTS].max()), 2)],
                                               "engines_due median / max": [float(pre.loc[10:].engines_due.median()), int(pre.loc[10:].engines_due.max())]},
         "after the shift": {"outside_regimes, first shift week": round(float(post.outside_regimes.iloc[0]), 3),
                             "max outside_regimes": round(float(post.outside_regimes.max()), 3),
@@ -131,6 +136,8 @@ def summarise(config, t, fail_week, entry, out, out_fixed, ids, shift, top):
                             "psi_feature_young range": [round(float(post.psi_feature_young.min()), 2), round(float(post.psi_feature_young.max()), 2)],
                             "rmse_hindsight range": [round(float(post.rmse_hindsight[post.scored_flights >= MIN_FLIGHTS].min()), 1),
                                                      round(float(post.rmse_hindsight[post.scored_flights >= MIN_FLIGHTS].max()), 1)],
+                            "phm_hindsight range": [round(float(post.phm_hindsight[post.scored_flights >= MIN_FLIGHTS].min()), 2),
+                                                    round(float(post.phm_hindsight[post.scored_flights >= MIN_FLIGHTS].max()), 2)],
                             "engines_due, weeks 40-60": t.loc[40:60].engines_due.tolist()},
         "alert week (outside regimes > 5%)": first(alert),
         "backstop week (PSI of predicted RUL > 1.0)": first(t.psi_young > mon["psi_alert"]),
@@ -162,41 +169,41 @@ def figure(config, t, s, path):
     joins, fails = s["first shift flight week"], s["first / 5th / 10th shift-fleet failure week"][0]
     alert_week = s["alert week (outside regimes > 5%)"]
     if alert_week:
-        ax[0].text(joins - 1, 50, "%s fleet joins (week %d), alert fires ▸" % (shift, joins), color=INK, fontsize=8, ha="right")
+        ax[0].text(joins - 1, 50, "%s fleet joins (week %d), Alert 1 fires ▸" % (shift, joins), color=INK, fontsize=8, ha="right")
     else:
-        ax[0].text(joins + 1, 50, "◂ %s fleet joins (week %d): the alert never fires" % (shift, joins), color=INK, fontsize=8)
-    ax[3].text(fails + 0.5, 0.92, "◂ first %s failure (week %d)%s" % (shift, fails, ": %d weeks after the alert" % (fails - alert_week) if alert_week else ""),
+        ax[0].text(joins + 1, 50, "◂ %s fleet joins (week %d): Alert 1 never fires" % (shift, joins), color=INK, fontsize=8)
+    ax[3].text(fails + 0.5, 0.92, "◂ first %s failure (week %d)%s" % (shift, fails, ": %d weeks after Alert 1" % (fails - alert_week) if alert_week else ""),
                color=INK, fontsize=8, transform=ax[3].get_xaxis_transform())
     busy = t.flights >= MIN_FLIGHTS
 
     ax[0].plot(w[busy], 100 * t.outside_regimes[busy], color=BLUE, lw=2)
     ax[0].axhline(100 * mon["envelope_alert"], color=ORANGE, lw=1.2, ls="--")
-    ax[0].text(1, 100 * mon["envelope_alert"] + 3, "alert: 5%", color=INK, fontsize=8)
+    ax[0].text(1, 100 * mon["envelope_alert"] + 3, "Alert 1: 5%", color=INK, fontsize=8)
     ax[0].set_ylabel("% of flights")
     ax[0].set_ylim(0, 100)
-    ax[0].set_title("INPUT DRIFT, the alert · share of a week's flights outside the training regimes")
+    ax[0].set_title("ALERT 1 · INPUT DRIFT · share of a week's flights outside the training regimes")
 
     ok = t.psi_young.notna()
-    ax[1].plot(w[ok], t.psi_feature_young[ok], "s", ms=4, mfc="none", color=INK, label="input: top feature (%s)" % s["top input feature"])
-    ax[1].plot(w[ok], t.psi_young[ok], "o", ms=4, color=BLUE, label="output: predicted RUL (the backstop)")
+    ax[1].plot(w[ok], t.psi_feature_young[ok], "s", ms=4, mfc="none", color=INK, label="input: top feature (%s), Alert 2" % s["top input feature"])
+    ax[1].plot(w[ok], t.psi_young[ok], "o", ms=4, color=BLUE, label="output: predicted RUL (for comparison)")
     ax[1].axhline(mon["psi_alert"], color=ORANGE, lw=1.2, ls="--")
-    ax[1].text(1, mon["psi_alert"] * 1.35, "backstop: 1.0", color=INK, fontsize=8)
+    ax[1].text(1, mon["psi_alert"] * 1.35, "Alert 2: 1.0, two weeks running", color=INK, fontsize=8)
     ax[1].set_yscale("log")
     ax[1].set_ylabel("PSI (log)")
     ax[1].legend(fontsize=7.5, frameon=False, loc="upper right")
-    ax[1].set_title("INPUT AND PREDICTION DRIFT · PSI on young engines (weeks with ≥ %d young flights)" % mon["psi_min_flights"])
+    ax[1].set_title("ALERT 2 · INPUT DRIFT · PSI on young engines (weeks with ≥ %d young flights)" % mon["psi_min_flights"])
 
     scored = t.scored_flights >= MIN_FLIGHTS
-    ax[2].plot(w[scored], t.rmse_hindsight[scored], color=BLUE, lw=2, ls=(0, (4, 2)))
+    ax[2].plot(w[scored], t.phm_hindsight[scored], color=BLUE, lw=2, ls=(0, (4, 2)))
     if alert_week:
-        dip = t.rmse_hindsight[scored].loc[joins:fails].idxmin()
-        ax[2].plot([dip], [t.rmse_hindsight[dip]], "o", ms=6, color=BLUE, mec=SURFACE, mew=2)
-        ax[2].annotate("week %d: RMSE %.0f, its lowest, while %.0f%% of flights are out of regime" %
-                       (dip, t.rmse_hindsight[dip], 100 * t.outside_regimes[dip]), (dip, t.rmse_hindsight[dip]),
-                       xytext=(dip + 2, 1.5), fontsize=8, color=INK, va="bottom")
-    ax[2].set_ylim(0, None)
-    ax[2].set_ylabel("RMSE (cycles)")
-    ax[2].set_title("MODEL METRIC (lagging) · RMSE per week, true RUL ≤ 125: known only in hindsight")
+        dip = t.phm_hindsight[scored].loc[joins:fails].idxmin()
+        ax[2].plot([dip], [t.phm_hindsight[dip]], "o", ms=6, color=BLUE, mec=SURFACE, mew=2)
+        ax[2].text(1, 0.92, "week %d: PHM %.1f per flight, its lowest,\nwhile %.0f%% of flights are out of regime" %
+                   (dip, t.phm_hindsight[dip], 100 * t.outside_regimes[dip]), fontsize=8, color=INK, va="top",
+                   transform=ax[2].get_xaxis_transform())
+    ax[2].set_yscale("log")
+    ax[2].set_ylabel("PHM per flight (log)")
+    ax[2].set_title("MODEL METRIC (lagging) · the gate's PHM, per flight, true RUL ≤ 125: known in hindsight")
 
     ax[3].bar(w, t.failures_shift, color=ORANGE, width=0.8, label="unscheduled failures (%s engines)" % shift)
     ax[3].bar(w, t.failures - t.failures_shift, bottom=t.failures_shift, color=MUTED, width=0.8, label="unscheduled failures (FD001 engines)")
