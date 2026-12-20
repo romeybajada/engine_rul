@@ -26,8 +26,11 @@ services:
     image: engine-rul:0.1
     ports:
       - "8000:8000"
+    volumes:
+      - ./rollback:/app/rollback:ro
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      MODEL_PATH: ${MODEL_PATH:-models/model.joblib}   # the image's own model; rollback/model.joblib after rul-registry fetch
       DATABASE_URL: postgresql://rul:${DB_PASSWORD}@db:5432/rul
     depends_on:
       db:

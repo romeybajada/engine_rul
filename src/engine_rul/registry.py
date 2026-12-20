@@ -5,22 +5,27 @@
   rul-registry alias champion 2         point the champion alias at version 2
   rul-registry show                     list versions, their metrics and aliases
   rul-registry card 1                   attach docs/model_card.md to version 1 (its description), once committed
+  rul-registry fetch 2                  copy version 2's bundle to rollback/model.joblib, to serve it (model card, Rollback)
 """
 import argparse
 import logging
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import mlflow
 from mlflow import MlflowClient
 
 from engine_rul.config import load_config
+from engine_rul.service import model_version
 from engine_rul.tracking import LAST_RUN, git
 
 logger = logging.getLogger(__name__)
 
+ROLLBACK_PATH = "rollback/model.joblib"     # compose serves it when MODEL_PATH points here
 OFFICIAL = ("x86_64", "AMD64")      # ADR 0002: the gate's thresholds hold on linux/amd64 only
 
 
@@ -48,7 +53,41 @@ def register(client, name, run_id=None):
         return 1
     version = mlflow.register_model(run.data.tags["model_uri"], name)
     client.set_model_version_tag(name, version.version, "run_id", run_id)
+    tag_bundle_hash(client, name, version.version)
     logger.info("Registered run %s as %s version %s", run_id, name, version.version)
+    return 0
+
+
+def download_bundle(client, name, version, dst):
+    """The version's bundle file, exactly as registered."""
+    source = client.get_model_version(name, version).source
+    found = list(Path(mlflow.artifacts.download_artifacts(artifact_uri=source, dst_path=dst)).rglob("*.joblib"))
+    if len(found) != 1:
+        raise FileNotFoundError(f"expected one bundle in {source}, found {len(found)}")
+    return found[0]
+
+
+def tag_bundle_hash(client, name, version):
+    """Record the hash GET /health reports when this version is served, so a rollback can be checked."""
+    with tempfile.TemporaryDirectory() as tmp:
+        digest = model_version(download_bundle(client, name, version, tmp))
+    client.set_model_version_tag(name, version, "bundle_hash", digest)
+    return digest
+
+
+def fetch(client, name, version, path=ROLLBACK_PATH):
+    """Copy a version's bundle where the API can serve it. The image still carries its own model, so moving the
+    champion alias alone changes nothing in production."""
+    expected = client.get_model_version(name, version).tags.get("bundle_hash")
+    with tempfile.TemporaryDirectory() as tmp:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(download_bundle(client, name, version, tmp), path)
+    digest = model_version(path)
+    if expected and digest != expected:
+        logger.error("Version %s's bundle hashes to %s, but the registry recorded %s", version, digest, expected)
+        return 1
+    logger.info("Version %s copied to %s. Serve it: MODEL_PATH=%s docker compose up -d api; "
+                "GET /health must report model_version %s", version, path, path, digest)
     return 0
 
 
@@ -100,7 +139,8 @@ def show(client, name):
         run = client.get_run(v.tags.get("run_id") or v.run_id)
         m, p = run.data.metrics, run.data.params
         print(f"version {v.version:>3}  seed {p.get('seed'):>5}  rul_cap {p.get('rul_cap')}  PHM {m.get('holdout_phm', float('nan')):6.1f}  "
-              f"RMSE {m.get('holdout_rmse', float('nan')):6.3f}  run {run.info.run_id[:8]}  {' '.join(aliases.get(v.version, []))}")
+              f"RMSE {m.get('holdout_rmse', float('nan')):6.3f}  run {run.info.run_id[:8]}  bundle {v.tags.get('bundle_hash', '?'):>12}  "
+              f"{' '.join(aliases.get(v.version, []))}")
     return 0
 
 
@@ -116,6 +156,8 @@ def main(argv=None):
     crd = sub.add_parser("card")
     crd.add_argument("version")
     crd.add_argument("--path", default="docs/model_card.md")
+    fet = sub.add_parser("fetch")
+    fet.add_argument("version")
     args = parser.parse_args(argv)
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     config = load_config()
@@ -131,6 +173,8 @@ def main(argv=None):
         sys.exit(0)
     if args.command == "card":
         sys.exit(card(client, name, args.version, args.path))
+    if args.command == "fetch":
+        sys.exit(fetch(client, name, args.version))
     sys.exit(show(client, name))
 
 

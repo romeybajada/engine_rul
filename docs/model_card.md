@@ -155,20 +155,33 @@ that passed the gate, came from committed code and were trained on linux/amd64 c
 registered. The CAMO planning lead approves a promotion. The engineer on call may roll back
 without approval, because a rollback returns to a version that was already approved.
 
-**How to roll back in the registry.** From the project folder, with the virtual environment
-active and MLflow running:
+**Which version is which.** Every registered version passed the gate and was trained on linux/amd64, so
+any of them is safe to go back to. `rul-registry show` prints this table, and each version carries its hash in
+MLflow as the tag `bundle_hash`.
+
+| Version | MLflow run | Seed | PHM | Bundle hash (`GET /health`) | Where it is |
+|---|---|---|---|---|---|
+| 1 (champion) | `6604d5ba` | 3217 | 238.0 | `02b993c116cf` | Built into the image `engine-rul:0.1`: what production serves |
+| 2 | `b6ce53a2` | 1 | 238.8 | `9d35e81d8dab` | Registry only: `rul-registry fetch 2` |
+| 3 | `10d2b508` | 2 | 235.5 | `343e034d7f4b` | Registry only: `rul-registry fetch 3` |
+
+**How to roll back production.** The API serves the model built into its Docker image, not the registry's
+champion, so moving the alias alone changes nothing in production. From the project folder, with the virtual
+environment active and MLflow running, to go back to version 2:
 
 ```bash
-rul-registry show                 # which version holds which alias
-rul-registry alias champion 2     # point champion at version 2
+rul-registry fetch 2                                        # copies version 2's bundle to rollback/model.joblib and checks its hash
+MODEL_PATH=rollback/model.joblib docker compose up -d api   # restarts the API on that bundle
+curl -s localhost:8000/health                               # model_version must be 9d35e81d8dab, from the table
+rul-registry alias champion 2                               # only now: record the rollback in the registry
 ```
 
-Versions never change. Only the alias moves.
+If `model_version` is not the hash in the table, production is still serving the old model: do not move the
+alias, and call the ML engineer. To return to the image's own model (version 1), run `docker compose up -d api`
+without `MODEL_PATH`; `/health` then reports `02b993c116cf`. Versions never change; only the alias moves.
 
-**How to roll back what is served.** The API serves the model that was built into its
-Docker image (`engine-rul:<tag>`), not the registry's champion. To roll back production,
-redeploy the previous image tag, then check `GET /health`. Its `model_version` must match the
-expected bundle hash.
+**Tested** on 20-12-2026: version 1 → 2 → 1, and `/health` reported `02b993c116cf`, `9d35e81d8dab`, then
+`02b993c116cf`.
 
 
 
