@@ -86,3 +86,15 @@ Each training run is tagged `gate_passed` in MLflow, and only passing runs may b
   bar, and it never asks whether the model is good enough for the hangar.
 - **PHM ≤ 355 or 428** (6 or 8 cycles late): safer from false alarms, but it gives away more of the 40-cycle margin
   with no business reason.
+
+## Update, 2026-12-20: the cap 140 block was luck
+- **Correction:** the reproduction check (rule 5) fails *every* model change by design, so its +89.7 says nothing
+  about quality. Only rules 2–4 judged cap 140, and rule 2 by 2.8 points.
+- **Seeds** (`scripts/change_check.py`, run `f00486f4954446afaf7535185a16064b`, `23b3d84`, linux/amd64): cap 140
+  scores PHM 327.8 (seed 3217, fail), 325.1 (seed 1, fail by 0.1) and **323.1 (seed 2, pass)**. The seed spread at cap
+  125 is 235.5–238.8, so an absolute threshold this close to a candidate's score is a coin toss.
+- **Paired test:** cap 140 minus cap 125 at the same seed, over the same 2,000 redraws of the 100 test engines:
+  +89.7 (23.2 to 165.7), +86.3 (30.5 to 144.2), +87.6 (17.5 to 160.1). Every interval is above zero: cap 140 is worse,
+  whatever the seed.
+- **Consequence:** the threshold stays (it answers "good enough for the hangar?"), but a candidate replacing the
+  champion must also beat it on the paired test ("better than what we fly?"). To be added to CI for the project.
