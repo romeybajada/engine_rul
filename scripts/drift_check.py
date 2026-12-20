@@ -176,6 +176,13 @@ def figure(config, t, s, path, panels=PANELS, size=(8.6, 9.0), k=1.0, slide=Fals
     joins, fails = s["first shift flight week"], s["first / 5th / 10th shift-fleet failure week"][0]
     alert_week = s["alert week (outside regimes > 5%)"]
     busy = t.flights >= MIN_FLIGHTS
+    if slide:   # the warning window: the first alert that fires, to the first failure
+        start = alert_week or s["input PSI alert week (top feature > 1.0, 2 weeks running)"]
+        for a in ax.values():
+            a.axvspan(start - 0.5, fails - 0.5, color=ORANGE, alpha=0.1, lw=0)
+        where, y, va = ("metric", 0.92, "top") if "metric" in ax else ("psi", 0.04, "bottom")   # where the window is empty
+        ax[where].text((start + fails) / 2 - 0.5, y, "%d weeks' warning" % (fails - start), color=ORANGE, fontsize=8 * k,
+                       fontweight="bold", ha="center", va=va, transform=ax[where].get_xaxis_transform())
 
     if "regimes" in ax:
         a = ax["regimes"]
@@ -203,7 +210,7 @@ def figure(config, t, s, path, panels=PANELS, size=(8.6, 9.0), k=1.0, slide=Fals
                ha="right" if slide else "left")
         a.set_yscale("log")
         a.set_ylabel("PSI (log)")
-        a.legend(fontsize=7.5 * k, frameon=False, loc="lower right" if slide else "upper right")
+        a.legend(fontsize=7.5 * k, frameon=False, loc="center right" if slide else "upper right")
         a.set_title("ALERT 2 · " + ("PSI on young engines" if slide
                                     else "INPUT DRIFT · PSI on young engines (weeks with ≥ %d young flights)" % mon["psi_min_flights"]))
 
@@ -217,7 +224,8 @@ def figure(config, t, s, path, panels=PANELS, size=(8.6, 9.0), k=1.0, slide=Fals
             note = ("week %d: PHM %.1f, its lowest" % (dip, t.phm_hindsight[dip]) if slide else
                     "week %d: PHM %.1f per flight, its lowest,\nwhile %.0f%% of flights are out of regime" %
                     (dip, t.phm_hindsight[dip], 100 * t.outside_regimes[dip]))
-            a.text(1, 0.92, note, fontsize=8 * k, color=INK, va="top", transform=a.get_xaxis_transform())
+            a.text(w.max() if slide else 1, 0.12 if slide else 0.92, note, fontsize=8 * k, color=INK, ha="right" if slide else "left",
+                   va="bottom" if slide else "top", transform=a.get_xaxis_transform())
         a.set_yscale("log")
         a.set_ylabel("PHM per flight (log)")
         a.set_title(("LAGGING · the gate's PHM, known in hindsight" if slide else "MODEL METRIC (lagging) · "
