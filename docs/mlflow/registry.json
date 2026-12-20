@@ -9,15 +9,17 @@
       "run_id": "6604d5bad8d94fb693f3755791a1458a",
       "tags": {
         "run_id": "6604d5bad8d94fb693f3755791a1458a",
-        "model_card_commit": "1dbcfb87b7ca54f31b1f4a0da5702179dc9cc29c"
+        "model_card_commit": "1c7908be1c0b3e686faac8f3dc5c2e428d31297a",
+        "bundle_hash": "02b993c116cf"
       },
-      "description": "Model card: https://github.com/romeybajada/engine_rul/blob/1dbcfb87b7ca54f31b1f4a0da5702179dc9cc29c/docs/model_card.md\nFull text: artifact model_card/model_card.md on run 6604d5bad8d94fb693f3755791a14"
+      "description": "Model card: https://github.com/romeybajada/engine_rul/blob/1c7908be1c0b3e686faac8f3dc5c2e428d31297a/docs/model_card.md\nFull text: artifact model_card/model_card.md on run 6604d5bad8d94fb693f3755791a14"
     },
     {
       "version": 2,
       "run_id": "b6ce53a2ac354d92a1624186f163022f",
       "tags": {
-        "run_id": "b6ce53a2ac354d92a1624186f163022f"
+        "run_id": "b6ce53a2ac354d92a1624186f163022f",
+        "bundle_hash": "9d35e81d8dab"
       },
       "description": ""
     },
@@ -25,7 +27,8 @@
       "version": 3,
       "run_id": "10d2b5083f934d3d91258c24ba113212",
       "tags": {
-        "run_id": "10d2b5083f934d3d91258c24ba113212"
+        "run_id": "10d2b5083f934d3d91258c24ba113212",
+        "bundle_hash": "343e034d7f4b"
       },
       "description": ""
     }
