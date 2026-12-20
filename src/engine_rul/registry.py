@@ -59,6 +59,12 @@ def card_refusal(porcelain):
     return None
 
 
+def card_url(commit, path):
+    """The card as committed, on GitHub: a link that never changes when the card is edited later."""
+    remote = git("remote", "get-url", "origin").removesuffix(".git").replace("git@github.com:", "https://github.com/")
+    return f"{remote}/blob/{commit}/{path}"
+
+
 def card(client, name, version, path):
     try:
         reason = card_refusal(git("status", "--porcelain", "--", path))
@@ -68,7 +74,16 @@ def card(client, name, version, path):
     if reason or not commit:
         logger.error("Card %s not attached: %s", path, reason or "it was never committed")
         return 1
-    client.update_model_version(name, version, description=Path(path).read_text())
+    # The registry keeps at most 5,000 characters of description, so the full card goes onto the version's run
+    # as a file, and the description points to it and to the committed text
+    mv = client.get_model_version(name, version)
+    run_id = mv.tags.get("run_id") or mv.run_id
+    client.log_artifact(run_id, path, "model_card")
+    text = Path(path).read_text()
+    intended = text.split("## Data")[0].strip()
+    description = (f"Model card: {card_url(commit, path)}\nFull text: artifact model_card/{Path(path).name} "
+                   f"on run {run_id}.\n\n{intended}")[:5000]
+    client.update_model_version(name, version, description=description)
     client.set_model_version_tag(name, version, "model_card_commit", commit)
     logger.info("Attached %s (commit %s) to %s version %s", path, commit[:7], name, version)
     return 0
