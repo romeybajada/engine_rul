@@ -4,10 +4,14 @@ The tracking server runs locally, so a reader of the repository cannot open a ru
 experiment, with its parameters, headline metrics and tags, and every registered version with its aliases, so each
 run ID quoted in the diary can be checked against its commit, machine and fingerprints.
 
-python scripts/export_runs.py -> docs/mlflow/runs.csv, docs/mlflow/registry.json
+It also copies the git-ignored reports of the Entry 2 follow-ups (REPORTS), which name their own commit, machine and
+MLflow run. The gate and split checks are rows of runs.csv.
+
+python scripts/export_runs.py -> docs/mlflow/runs.csv, docs/mlflow/registry.json, docs/mlflow/reports/
 """
 import json
 import os
+import shutil
 from pathlib import Path
 
 import mlflow
@@ -16,9 +20,12 @@ from mlflow import MlflowClient
 from engine_rul.config import load_config
 
 OUT = Path("docs/mlflow")
+REPORTS = ["change_check.json", "drift_check.json", "drift_check_FD003.json"]
 COLUMNS = ["run_id", "tags.mlflow.runName", "start_time", "tags.git_commit", "tags.git_dirty", "tags.machine",
            "params.seed", "params.rul_cap", "metrics.holdout_rmse", "metrics.holdout_phm", "metrics.holdout_late_share",
-           "metrics.oof_rmse", "metrics.oof_rmse_last50", "tags.gate_passed", "tags.purpose",
+           "metrics.oof_rmse", "metrics.oof_rmse_last50", "metrics.neighbour_in_train", "tags.gate_passed", "tags.purpose",
+           "metrics.model_phm", "metrics.model_phm_lo", "metrics.model_phm_hi", "metrics.model_rmse", "metrics.model_rmse_lo",
+           "metrics.model_rmse_hi", "metrics.baseline_phm", "metrics.baseline_rmse", "metrics.model_late_over_danger",
            "tags.train_data_sha256", "tags.holdout_sha256"]
 
 
@@ -37,6 +44,9 @@ def main():
                 "versions": [{"version": int(v.version), "run_id": v.run_id, "tags": v.tags, "description": (v.description or "")[:200]}
                              for v in versions]}
     (OUT / "registry.json").write_text(json.dumps(registry, indent=2))
+    (OUT / "reports").mkdir(exist_ok=True)
+    for report in REPORTS:
+        shutil.copy(Path("reports") / report, OUT / "reports" / report)
     print(f"{len(runs)} runs, {len(versions)} versions, aliases {model.aliases} -> {OUT}/")
 
 
