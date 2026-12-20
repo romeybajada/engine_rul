@@ -153,68 +153,93 @@ def summarise(config, t, fail_week, entry, out, out_fixed, ids, shift, top):
     }
 
 
-def figure(config, t, s, path):
+PANELS = ("regimes", "psi", "metric", "planner")
+HEIGHTS = {"regimes": 1.1, "psi": 1, "metric": 1, "planner": 1.1}
+
+
+def figure(config, t, s, path, panels=PANELS, size=(8.6, 9.0), k=1.0, slide=False, dpi=200):
+    """The drift figure. The entry shows all four panels; a slide (scripts/slide_figs.py) draws the panels it needs at
+    its own size, text and lines scaled by k, with shorter titles."""
     mon, shift = config["monitoring"], s["shift set"]
-    plt.rcParams.update({"font.size": 9, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
-                         "ytick.color": MUTED, "axes.titlelocation": "left", "axes.titlesize": 9.5, "axes.titleweight": "bold"})
-    fig, ax = plt.subplots(4, 1, figsize=(8.6, 9.0), sharex=True, facecolor=SURFACE,
-                           gridspec_kw={"height_ratios": [1.1, 1, 1, 1.1], "hspace": 0.42})
+    plt.rcParams.update({"font.size": 9 * k, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
+                         "ytick.color": MUTED, "axes.titlelocation": "left", "axes.titlesize": 9.5 * k, "axes.titleweight": "bold"})
+    fig, axes = plt.subplots(len(panels), 1, figsize=size, sharex=True, facecolor=SURFACE,
+                             gridspec_kw={"height_ratios": [HEIGHTS[p] for p in panels], "hspace": 0.55 if slide else 0.42})
+    ax = dict(zip(panels, np.atleast_1d(axes)))
     w = t.index
-    for a in ax:
+    for a in ax.values():
         a.set_facecolor(SURFACE)
-        a.grid(axis="y", color=GRID, lw=0.6)
+        a.grid(axis="y", color=GRID, lw=0.6 * k)
         a.spines[["top", "right"]].set_visible(False)
-        a.axvline(s["first shift flight week"] - 0.5, color=MUTED, lw=1, ls=":")
-        a.axvline(s["first / 5th / 10th shift-fleet failure week"][0] - 0.5, color=MUTED, lw=1, ls=":")
+        a.axvline(s["first shift flight week"] - 0.5, color=MUTED, lw=k, ls=":")
+        a.axvline(s["first / 5th / 10th shift-fleet failure week"][0] - 0.5, color=MUTED, lw=k, ls=":")
     joins, fails = s["first shift flight week"], s["first / 5th / 10th shift-fleet failure week"][0]
     alert_week = s["alert week (outside regimes > 5%)"]
-    if alert_week:
-        ax[0].text(joins - 1, 50, "%s fleet joins (week %d), Alert 1 fires ▸" % (shift, joins), color=INK, fontsize=8, ha="right")
-    else:
-        ax[0].text(joins + 1, 50, "◂ %s fleet joins (week %d): Alert 1 never fires" % (shift, joins), color=INK, fontsize=8)
-    ax[3].text(fails + 0.5, 0.92, "◂ first %s failure (week %d)%s" % (shift, fails, ": %d weeks after Alert 1" % (fails - alert_week) if alert_week else ""),
-               color=INK, fontsize=8, transform=ax[3].get_xaxis_transform())
     busy = t.flights >= MIN_FLIGHTS
 
-    ax[0].plot(w[busy], 100 * t.outside_regimes[busy], color=BLUE, lw=2)
-    ax[0].axhline(100 * mon["envelope_alert"], color=ORANGE, lw=1.2, ls="--")
-    ax[0].text(1, 100 * mon["envelope_alert"] + 3, "Alert 1: 5%", color=INK, fontsize=8)
-    ax[0].set_ylabel("% of flights")
-    ax[0].set_ylim(0, 100)
-    ax[0].set_title("ALERT 1 · INPUT DRIFT · share of a week's flights outside the training regimes")
+    if "regimes" in ax:
+        a = ax["regimes"]
+        if alert_week:
+            a.text(joins - 1, 50, ("Alert 1, week %d ▸" % joins) if slide else "%s fleet joins (week %d), Alert 1 fires ▸" % (shift, joins),
+                   color=INK, fontsize=8 * k, ha="right")
+        else:
+            a.text(joins + 1, 50, "◂ %s fleet joins (week %d): Alert 1 never fires" % (shift, joins), color=INK, fontsize=8 * k)
+        a.plot(w[busy], 100 * t.outside_regimes[busy], color=BLUE, lw=2 * k)
+        a.axhline(100 * mon["envelope_alert"], color=ORANGE, lw=1.2 * k, ls="--")
+        a.text(1, 100 * mon["envelope_alert"] + 3, "Alert 1: 5%", color=INK, fontsize=8 * k)
+        a.set_ylabel("% of flights")
+        a.set_ylim(0, 100)
+        a.set_title("ALERT 1 · " + ("share of flights outside the training regimes" if slide
+                                    else "INPUT DRIFT · share of a week's flights outside the training regimes"))
 
-    ok = t.psi_young.notna()
-    ax[1].plot(w[ok], t.psi_feature_young[ok], "s", ms=4, mfc="none", color=INK, label="input: top feature (%s), Alert 2" % s["top input feature"])
-    ax[1].plot(w[ok], t.psi_young[ok], "o", ms=4, color=BLUE, label="output: predicted RUL (for comparison)")
-    ax[1].axhline(mon["psi_alert"], color=ORANGE, lw=1.2, ls="--")
-    ax[1].text(1, mon["psi_alert"] * 1.35, "Alert 2: 1.0, two weeks running", color=INK, fontsize=8)
-    ax[1].set_yscale("log")
-    ax[1].set_ylabel("PSI (log)")
-    ax[1].legend(fontsize=7.5, frameon=False, loc="upper right")
-    ax[1].set_title("ALERT 2 · INPUT DRIFT · PSI on young engines (weeks with ≥ %d young flights)" % mon["psi_min_flights"])
+    if "psi" in ax:
+        a = ax["psi"]
+        ok = t.psi_young.notna()
+        a.plot(w[ok], t.psi_feature_young[ok], "s", ms=4 * k, mfc="none", color=INK,
+               label=("input %s (Alert 2)" if slide else "input: top feature (%s), Alert 2") % s["top input feature"])
+        a.plot(w[ok], t.psi_young[ok], "o", ms=4 * k, color=BLUE, label="prediction" if slide else "output: predicted RUL (for comparison)")
+        a.axhline(mon["psi_alert"], color=ORANGE, lw=1.2 * k, ls="--")
+        a.text(w.max() if slide else 1, mon["psi_alert"] * 1.35, "Alert 2: 1.0" if slide else "Alert 2: 1.0, two weeks running", color=INK, fontsize=8 * k,
+               ha="right" if slide else "left")
+        a.set_yscale("log")
+        a.set_ylabel("PSI (log)")
+        a.legend(fontsize=7.5 * k, frameon=False, loc="lower right" if slide else "upper right")
+        a.set_title("ALERT 2 · " + ("PSI on young engines" if slide
+                                    else "INPUT DRIFT · PSI on young engines (weeks with ≥ %d young flights)" % mon["psi_min_flights"]))
 
-    scored = t.scored_flights >= MIN_FLIGHTS
-    ax[2].plot(w[scored], t.phm_hindsight[scored], color=BLUE, lw=2, ls=(0, (4, 2)))
-    if alert_week:
-        dip = t.phm_hindsight[scored].loc[joins:fails].idxmin()
-        ax[2].plot([dip], [t.phm_hindsight[dip]], "o", ms=6, color=BLUE, mec=SURFACE, mew=2)
-        ax[2].text(1, 0.92, "week %d: PHM %.1f per flight, its lowest,\nwhile %.0f%% of flights are out of regime" %
-                   (dip, t.phm_hindsight[dip], 100 * t.outside_regimes[dip]), fontsize=8, color=INK, va="top",
-                   transform=ax[2].get_xaxis_transform())
-    ax[2].set_yscale("log")
-    ax[2].set_ylabel("PHM per flight (log)")
-    ax[2].set_title("MODEL METRIC (lagging) · the gate's PHM, per flight, true RUL ≤ 125: known in hindsight")
+    if "metric" in ax:
+        a = ax["metric"]
+        scored = t.scored_flights >= MIN_FLIGHTS
+        a.plot(w[scored], t.phm_hindsight[scored], color=BLUE, lw=2 * k, ls=(0, (4, 2)))
+        if alert_week:
+            dip = t.phm_hindsight[scored].loc[joins:fails].idxmin()
+            a.plot([dip], [t.phm_hindsight[dip]], "o", ms=6 * k, color=BLUE, mec=SURFACE, mew=2 * k)
+            note = ("week %d: PHM %.1f, its lowest" % (dip, t.phm_hindsight[dip]) if slide else
+                    "week %d: PHM %.1f per flight, its lowest,\nwhile %.0f%% of flights are out of regime" %
+                    (dip, t.phm_hindsight[dip], 100 * t.outside_regimes[dip]))
+            a.text(1, 0.92, note, fontsize=8 * k, color=INK, va="top", transform=a.get_xaxis_transform())
+        a.set_yscale("log")
+        a.set_ylabel("PHM per flight (log)")
+        a.set_title(("LAGGING · the gate's PHM, known in hindsight" if slide else "MODEL METRIC (lagging) · "
+                     + "the gate's PHM, per flight, true RUL ≤ 125: known in hindsight"))
 
-    ax[3].bar(w, t.failures_shift, color=ORANGE, width=0.8, label="unscheduled failures (%s engines)" % shift)
-    ax[3].bar(w, t.failures - t.failures_shift, bottom=t.failures_shift, color=MUTED, width=0.8, label="unscheduled failures (FD001 engines)")
-    ax[3].plot(w, t.engines_due.rolling(4, min_periods=1).mean(), color=BLUE, lw=2, label="engines due per week (4-week mean)")
-    ax[3].set_ylabel("engines")
-    ax[3].set_xlabel("week (10 cycles = 1 week)")
-    ax[3].set_title("WHAT THE PLANNER SEES · " + ("the list goes quiet, then engines fail (when labels arrive)" if alert_week
-                                                  else "engines due, and failures (the first labels)"))
-    ax[3].legend(fontsize=7.5, frameon=False, loc="upper left")
+    if "planner" in ax:
+        a = ax["planner"]
+        a.text(fails + 0.5, 0.92, ("◂ first failure, week %d" % fails) if slide else
+               "◂ first %s failure (week %d)%s" % (shift, fails, ": %d weeks after Alert 1" % (fails - alert_week) if alert_week else ""),
+               color=INK, fontsize=8 * k, transform=a.get_xaxis_transform())
+        a.bar(w, t.failures_shift, color=ORANGE, width=0.8, label=("failures (%s)" if slide else "unscheduled failures (%s engines)") % shift)
+        a.bar(w, t.failures - t.failures_shift, bottom=t.failures_shift, color=MUTED, width=0.8,
+              label="failures (FD001)" if slide else "unscheduled failures (FD001 engines)")
+        a.plot(w, t.engines_due.rolling(4, min_periods=1).mean(), color=BLUE, lw=2 * k,
+               label="engines due" if slide else "engines due per week (4-week mean)")
+        a.set_ylabel("engines")
+        a.set_title("WHAT THE PLANNER SEES" + ("" if slide else " · " + ("the list goes quiet, then engines fail (when labels arrive)"
+                                                                        if alert_week else "engines due, and failures (the first labels)")))
+        a.legend(fontsize=7.5 * k, frameon=False, loc="center right" if slide else "upper left")
+    list(ax.values())[-1].set_xlabel("week (10 cycles = 1 week)")
     Path(path).parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=200, bbox_inches="tight", facecolor=SURFACE)
+    fig.savefig(path, dpi=dpi, bbox_inches="tight", facecolor=SURFACE)
     plt.close(fig)
 
 
