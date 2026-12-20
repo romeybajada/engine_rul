@@ -161,8 +161,10 @@ def figure(config, t, s, path):
         a.axvline(s["first / 5th / 10th shift-fleet failure week"][0] - 0.5, color=MUTED, lw=1, ls=":")
     joins, fails = s["first shift flight week"], s["first / 5th / 10th shift-fleet failure week"][0]
     alert_week = s["alert week (outside regimes > 5%)"]
-    ax[0].text(joins - 1, 50, "%s fleet joins (week %d)%s ▸" % (shift, joins, ", alert fires" if alert_week else ": no alert"),
-               color=INK, fontsize=8, ha="right")
+    if alert_week:
+        ax[0].text(joins - 1, 50, "%s fleet joins (week %d), alert fires ▸" % (shift, joins), color=INK, fontsize=8, ha="right")
+    else:
+        ax[0].text(joins + 1, 50, "◂ %s fleet joins (week %d): the alert never fires" % (shift, joins), color=INK, fontsize=8)
     ax[3].text(fails + 0.5, 0.92, "◂ first %s failure (week %d)%s" % (shift, fails, ": %d weeks after the alert" % (fails - alert_week) if alert_week else ""),
                color=INK, fontsize=8, transform=ax[3].get_xaxis_transform())
     busy = t.flights >= MIN_FLIGHTS
@@ -201,7 +203,8 @@ def figure(config, t, s, path):
     ax[3].plot(w, t.engines_due.rolling(4, min_periods=1).mean(), color=BLUE, lw=2, label="engines due per week (4-week mean)")
     ax[3].set_ylabel("engines")
     ax[3].set_xlabel("week (10 cycles = 1 week)")
-    ax[3].set_title("WHAT THE PLANNER SEES · the list goes quiet, then engines fail (when labels arrive)")
+    ax[3].set_title("WHAT THE PLANNER SEES · " + ("the list goes quiet, then engines fail (when labels arrive)" if alert_week
+                                                  else "engines due, and failures (the first labels)"))
     ax[3].legend(fontsize=7.5, frameon=False, loc="upper left")
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=200, bbox_inches="tight", facecolor=SURFACE)
