@@ -12,3 +12,6 @@ notebooks/*.executed.ipynb
 .ipynb_checkpoints/
 .DS_Store
 rollback/
+
+# The knowledge store is derived: rebuilt from kg/ and the data by make kg-build
+kg/build/

@@ -1,0 +1,60 @@
+# Where each source of the knowledge came from (Session 08, task 6 begun). Every resource in the graph names the
+# sources it was built from (dct:source); kg/shapes.ttl requires at least one, and tests/test_kb.py checks that
+# each file below is still the file recorded here.
+#
+# gives   the classes this source states facts about
+# sha256  of the file as it is in this repository or in data/raw/cmapss after make data
+
+sources:
+  - id: cmapss-files
+    title: "C-MAPSS turbofan degradation data: train, test and RUL files for FD001 to FD004"
+    origin: >-
+      NASA Prognostics Center of Excellence data repository (Saxena and Goebel, 2008), downloaded from the Kaggle
+      mirror behrad3d/nasa-cmaps with kagglehub by make data (rul-fetch); simulated, CC0 as listed on the mirror
+    retrieved: 2026-11-14
+    gives: [SubDataset, FlightRegime]
+    note: the engine counts are counted from these files; the regimes each fleet flies are checked against them
+    sha256:
+      CMaps/train_FD001.txt: 963b5e22825b34d8b21c69e1aeb4af3e647050eb672ee8834ba4b5d91d2de0f8
+      CMaps/train_FD002.txt: dac6c4dbc4e7c1bdeb5747da3d313d05c395bb99801b44a002b26a2ba13d788f
+      CMaps/train_FD003.txt: 2abbe9968cc5e8eb091980f51b20f62bb4127336d3482cb52071d53bf23329e2
+      CMaps/train_FD004.txt: 27ef6160b6a1dcb2613a88de9c239f763b223f02cdc41dc5cdedc5dc189b6218
+      CMaps/test_FD001.txt: 3cda7109ce17bafb5443f2ac926cfcf88154b941b8c4cf95eb55d1ddd6f52851
+      CMaps/test_FD002.txt: de7b5bf7e998a985c378488480528b7c02cff1406a46740def362dda8d9b4e02
+      CMaps/test_FD003.txt: 299babd63c8d987cef079c4a425429f33b3a34797d803bbe2ad48c29dbd0d790
+      CMaps/test_FD004.txt: 1dc675fff0624bac10786927c6715b37d1297657137400d2b1a3138d777a3ba5
+      CMaps/RUL_FD001.txt: a19c8ec94931949d0485bdc35118206e9c81c4547b422efb9cf86f4ceddbceca
+      CMaps/RUL_FD002.txt: c851dd96a6ea6998d3c4a8f834d3c8013aa90e93a6ed950dc826ad0655b2906b
+      CMaps/RUL_FD003.txt: df1e0566306b174a2de41c67a3e7a51877889598b78643fc3e5685259091b7cb
+      CMaps/RUL_FD004.txt: 196b836b85a95ac7fdbbf29c5fdf1657382eafa445644d114ffaaf50dc2975e1
+
+  - id: cmapss-readme
+    title: The data set's readme.txt
+    origin: the same download as cmapss-files
+    retrieved: 2026-11-14
+    gives: [SubDataset, FaultMode]
+    note: >-
+      the fault modes of each fleet and its number of regimes (ONE or SIX). Its engine counts for FD004 are swapped
+      (248 train, 249 test; the files hold 249 and 248), so the counts are taken from the files, not from here
+    sha256:
+      CMaps/readme.txt: 4f5270554b775c67e73aff383c5436fd329d6e4cc3d3a116913276fae511269b
+
+  - id: saxena-2008
+    title: "Saxena, Goebel, Simon and Eklund (2008), Damage propagation modeling for aircraft engine run-to-failure simulation, PHM08, Table 2"
+    origin: the same download as cmapss-files, Damage Propagation Modeling.pdf
+    retrieved: 2026-11-14
+    gives: [Sensor]
+    note: each sensor's symbol, description and unit. The paper does not say which component a sensor observes
+    sha256:
+      CMaps/Damage Propagation Modeling.pdf: e7aaef80c177333f400a4c1099fe76e67d244569b9397c937ec4cd3ed5b44a27
+
+  - id: notebook-22
+    title: "Task notebook 22_turbofan_rul.ipynb, Sections 1 and 7"
+    origin: the task notebook of ARI3217, committed unchanged in 2472162
+    retrieved: 2026-11-15
+    gives: [Sensor, Component, FlightRegime, FaultMode]
+    note: >-
+      the sensor roles and the sensor-to-component links (the notebook's reading, not the paper's; task E1 reviews
+      them), the six regimes' altitude, Mach and throttle angle, and the component each fault mode affects
+    sha256:
+      notebooks/22_turbofan_rul.ipynb: 4d99404d5fa13732773447798058ef40dbf5ba07b44bde90124532f33fb016ce

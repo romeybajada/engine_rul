@@ -1,0 +1,167 @@
+# The shapes of the knowledge layer (Session 08, task 4): what every resource of a class must have, in SHACL.
+# The first five conditions are the notebook's (Section 7); the messages, the conditions marked "new", and the
+# sources are added here. make kg-validate runs them in make ci. Owner: the ML engineer.
+#
+# Conditions a shape cannot state, because they compare the graph with the data files, are tests in
+# tests/test_kb.py: the regimes each fleet flies, the sensors constant within a regime, and the engine counts.
+
+@prefix cm:   <http://example.org/cmapss#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix dct:  <http://purl.org/dc/terms/> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+cm:SensorShape a sh:NodeShape ;
+    sh:targetClass cm:Sensor ;
+    sh:property [
+        sh:path cm:column ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:pattern "^s[0-9]+$" ;
+        sh:message "A sensor is one column of the data files, s1 to s21." ;
+    ] ;
+    sh:property [
+        sh:path cm:symbol ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:minLength 1 ;
+        sh:message "A sensor has one symbol, as in the paper's Table 2." ;
+    ] ;
+    # new: a unit, and exactly one of the three kinds
+    sh:property [
+        sh:path cm:unit ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:message "A sensor has one unit." ;
+    ] ;
+    sh:xone (
+        [ sh:class cm:HealthSensor ]
+        [ sh:class cm:RegimeSensor ]
+        [ sh:class cm:ControlSensor ]
+    ) ;
+    sh:message "A sensor is exactly one of a health, regime or control sensor." .
+
+cm:HealthSensorShape a sh:NodeShape ;
+    sh:targetClass cm:HealthSensor ;
+    sh:property [
+        sh:path cm:observes ;
+        sh:minCount 1 ;
+        sh:class cm:Component ;
+        sh:message "A health sensor observes at least one component." ;
+    ] .
+
+# new: a sensor set by the regime or the controller moves with the flight, not with wear.
+cm:SetSensorShape a sh:NodeShape ;
+    sh:targetClass cm:RegimeSensor , cm:ControlSensor ;
+    sh:property [
+        sh:path cm:observes ;
+        sh:maxCount 0 ;
+        sh:message "A regime or control sensor observes no component: it is set, not worn." ;
+    ] .
+
+cm:ComponentShape a sh:NodeShape ;
+    sh:targetClass cm:Component ;
+    sh:property [
+        sh:path rdfs:label ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:message "A component has exactly one name." ;
+    ] .
+
+cm:FaultModeShape a sh:NodeShape ;
+    sh:targetClass cm:FaultMode ;
+    sh:property [
+        sh:path cm:affects ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:class cm:Component ;
+        sh:message "A fault mode affects exactly one component." ;
+    ] ;
+    sh:property [
+        sh:path rdfs:label ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:message "A fault mode has exactly one name." ;
+    ] ;
+    # new: a fault mode no health sensor can see could never be detected, and would give CQ1 an empty answer.
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "A fault mode affects a component that at least one health sensor observes." ;
+        sh:select """
+            SELECT $this ?value WHERE {
+                $this <http://example.org/cmapss#affects> ?value .
+                FILTER NOT EXISTS {
+                    ?s a <http://example.org/cmapss#HealthSensor> ; <http://example.org/cmapss#observes> ?value .
+                }
+            }
+        """ ;
+    ] .
+
+cm:RegimeShape a sh:NodeShape ;
+    sh:targetClass cm:FlightRegime ;
+    sh:property [
+        sh:path cm:altitudeKft ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:decimal ;
+        sh:minInclusive 0 ; sh:maxInclusive 42 ;   # new: the simulated flight envelope
+        sh:message "A regime has one altitude, from 0 to 42 thousand feet." ;
+    ] ;
+    sh:property [
+        sh:path cm:mach ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:decimal ;
+        sh:minInclusive 0 ; sh:maxInclusive 0.84 ;
+        sh:message "A regime has one Mach number, from 0 to 0.84." ;
+    ] ;
+    sh:property [
+        sh:path cm:tra ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:decimal ;
+        # new: the data contract's two throttle angles (rul-validate). sh:in compares RDF terms, not values, so the
+        # list is written as build_kb writes a decimal: "100", not 100.0.
+        sh:in ( "60"^^xsd:decimal "100"^^xsd:decimal ) ;
+        sh:message "A regime has one throttle angle, 60 or 100." ;
+    ] .
+
+cm:SubDatasetShape a sh:NodeShape ;
+    sh:targetClass cm:SubDataset ;
+    sh:property [
+        sh:path cm:hasRegime ;
+        sh:minCount 1 ;
+        sh:class cm:FlightRegime ;
+        sh:message "A fleet flies at least one regime." ;
+    ] ;
+    sh:property [
+        sh:path cm:hasFaultMode ;
+        sh:minCount 1 ;
+        sh:class cm:FaultMode ;
+        sh:message "A fleet carries at least one fault mode." ;
+    ] ;
+    sh:property [
+        sh:path cm:trainEngines ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 1 ;
+        sh:message "A fleet has one number of training engines, at least one." ;
+    ] ;
+    # new: the notebook's shape checked only the training engines.
+    sh:property [
+        sh:path cm:testEngines ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 1 ;
+        sh:message "A fleet has one number of test engines, at least one." ;
+    ] .
+
+# new (task 6): every fact names where it came from.
+cm:SourcedShape a sh:NodeShape ;
+    sh:targetClass cm:Component , cm:Sensor , cm:FaultMode , cm:FlightRegime , cm:SubDataset ;
+    sh:property [
+        sh:path dct:source ;
+        sh:minCount 1 ;
+        sh:class cm:Source ;
+        sh:message "Every resource names at least one source in kg/sources.yaml." ;
+    ] .
+
+cm:SourceShape a sh:NodeShape ;
+    sh:targetClass cm:Source ;
+    sh:property [
+        sh:path rdfs:label ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:minLength 1 ;
+        sh:message "A source has exactly one title." ;
+    ] .
