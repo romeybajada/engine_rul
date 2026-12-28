@@ -96,6 +96,52 @@ python3 monitoring/replay.py --fleet FD002     # six regimes: the envelope panel
 | `rul_request_latency_seconds` | latency histogram, for p50 and p95 |
 | `rul_input_flights_total{regime}` | regime of each request's newest flight, counted before the regime check (D-07) |
 
+## Knowledge layer
+
+The notebook's tables (sensors, components, regimes, fault modes) built into an RDF graph with a version of its
+own, checked in `make ci` (ADR 0004). Release 1.0: 288 triples, store sha256 `9657e23305a0bc76`.
+
+```bash
+make kg-check       # build from nothing, build again (same sha256), answer the four competency questions
+make kg-validate    # the store against the SHACL shapes in kg/shapes.ttl
+make kg-count       # instances per class, the release and the sha256
+make kg-release     # tag kg-vX.Y on a clean commit, the store's sha256 in the tag's message
+```
+
+| File | What it holds |
+|---|---|
+| `kg/schema.yaml` | the classes and relationships, with cardinalities, and the version |
+| `kg/questions.yaml` | the competency questions in SPARQL, each with its expected answer and how it was worked out |
+| `kg/shapes.ttl` | what every resource must have |
+| `kg/sources.yaml` | where each fact came from, with the SHA-256 of each source file |
+
+The facts stay in `src/engine_rul/data.py` and `kb.py`, where the model reads them, so the model and the graph
+cannot disagree. A change to them is a change to the knowledge: raise the version in `kg/schema.yaml`.
+
+### What the data must meet, and what enforces it
+
+| Condition | Enforced by | In `make ci` |
+|---|---|---|
+| 26 columns, integer unit and cycle ≥ 1, no missing values, throttle angle 60 or 100 | data contract, `rul-validate` (pandera) | yes |
+| each engine's cycles start at 1 and step by 1; one RUL line per test engine, none negative | data contract, `rul-validate` | yes |
+| the frozen holdout is unchanged (SHA-256 `5c2b2cf46966…`) | `rul-validate` | yes |
+| a sensor is one column, with one symbol and one unit, and exactly one of health, regime or control | shapes | yes |
+| a health sensor observes at least one component; a regime or control sensor observes none | shapes | yes |
+| a fault mode affects one component, and some health sensor observes that component | shapes | yes |
+| a regime has one altitude (0–42 kft), Mach number (0–0.84) and throttle angle (60 or 100) | shapes | yes |
+| a fleet flies at least one regime, carries at least one fault mode, and has train and test engines | shapes | yes |
+| every resource names a source | shapes | yes |
+| the regimes stated for each fleet are the ones its flights fall in | test, against the data files | yes |
+| regime and control sensors are constant within every regime, health sensors are not | test, against the data files | yes |
+| the engine counts are the files' (the readme swaps FD004's) | test, against the data files | yes |
+| every source file is the one recorded in `kg/sources.yaml` | test | yes |
+| a request's flights are in one of the training fleet's regimes | `POST /rul` refuses it (422) | at serving time |
+| a sensor's links to components are physically right | nobody yet: engineering review, task E1 | **no** |
+| a test engine's fault mode | not in the data (only each fleet's) | **no** |
+
+The shapes catch malformed knowledge. They cannot catch a well-formed wrong link: a health sensor linked to the wrong
+component passes every check above, and so does CQ1's expected answer, which was written from the same table.
+
 ## Results (Apple M3, arm64)
 
 | | Notebook (build machine) | This package |
