@@ -1,4 +1,4 @@
-# Full lock: every package, hidden dependencies included, from a clean Python 3.12 venv (2026-11-15; serving packages added 2026-11-16, monitoring 2026-11-17, MLflow client 2026-12-03, matplotlib for the drift figure 2026-12-13).
+# Full lock: every package, hidden dependencies included, from a clean Python 3.12 venv (2026-11-15; serving packages added 2026-11-16, monitoring 2026-11-17, MLflow client 2026-12-03, matplotlib for the drift figure 2026-12-13, the knowledge layer 2026-12-29).
 # Direct dependencies match the notebook's printed versions (numpy 2.5.4, pandas 3.1.0, lightgbm 4.7.0, scikit-learn 1.9.1).
 annotated-doc==0.0.6
 annotated-types==0.8.0
@@ -19,6 +19,7 @@ gitdb==4.0.12
 GitPython==3.2.1
 google-auth==2.63.2
 h11==0.16.0
+html5rdf==1.2.1
 httpcore==1.0.9
 httpx==0.28.1
 idna==3.20
@@ -38,11 +39,13 @@ opentelemetry-api==1.45.2
 opentelemetry-proto==1.45.3
 opentelemetry-sdk==1.45.2
 opentelemetry-semantic-conventions==0.66b2
+owlrl==7.6.2
 packaging==26.3
 pandas==3.1.0
 pandera==0.36.0
 pillow==13.0.0
 pluggy==1.7.0
+prettytable==3.18.0
 prometheus_client==0.26.0
 protobuf==7.36.2
 psycopg==3.3.9
@@ -55,10 +58,12 @@ pydantic==2.14.3
 pydantic_core==2.50.4
 Pygments==2.21.0
 pyparsing==3.3.3
+pyshacl==0.40.2
 pytest==9.2.0
 python-dateutil==4.0.0
 python-dotenv==1.2.4
 PyYAML==6.0.3
+rdflib==7.6.0
 requests==2.34.2
 ruff==0.17.5
 scikit-learn==1.9.1
@@ -75,4 +80,5 @@ typing_extensions==4.16.0
 tzdata==2026.6
 urllib3==2.8.0
 uvicorn==0.54.0
+wcwidth==0.9.4
 zipp==4.1.2

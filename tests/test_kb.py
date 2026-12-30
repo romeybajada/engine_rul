@@ -1,0 +1,100 @@
+"""The knowledge layer (Sessions 07-08, tasks 3, 4 and 6; ADR 0004): the competency questions in SPARQL, the shapes,
+and the checks a shape cannot make because they compare the graph with the data files."""
+import hashlib
+
+import pytest
+from rdflib import RDF, RDFS, XSD, Graph, Literal
+from rdflib.namespace import DCTERMS
+
+from engine_rul.data import SENSOR_TABLE, assign_regime, get_raw, load_cmapss
+from engine_rul.kb import (CM, QUESTIONS_PATH, README_ENGINES, SOURCES_PATH, answer, build, engine_counts, expected,
+                           load_yaml, regimes_flown, save_store, validate)
+
+
+@pytest.fixture(scope="module")
+def data():
+    return load_cmapss()
+
+
+@pytest.fixture(scope="module")
+def kb(data):
+    return build(data)
+
+
+def broken(kb, remove=(), add=()):
+    g = Graph()
+    for t in kb:
+        g.add(t)
+    for t in remove:
+        g.remove(t)
+    for t in add:
+        g.add(t)
+    return g
+
+
+@pytest.mark.parametrize("question", load_yaml(QUESTIONS_PATH)["questions"], ids=lambda q: q["id"])
+def test_the_competency_question_gives_its_expected_answer(kb, question):
+    assert answer(kb, question) == expected(question)
+
+
+def test_a_second_build_gives_the_same_store(data, tmp_path):
+    assert save_store(build(data), tmp_path / "a.nt") == save_store(build(data), tmp_path / "b.nt")
+
+
+def test_the_release_conforms_to_the_shapes(kb):
+    assert validate(kb) == 0
+
+
+# Each shape must be able to fail: one fault per test, and exactly the violations it should cause.
+@pytest.mark.parametrize("fault, remove, add, n, message", [
+    ("T30 observes nothing (the notebook's own example)",
+     [(CM.s3, CM.observes, None)], [], 1, "A health sensor observes at least one component."),
+    ("T2, a regime sensor, said to observe the fan",
+     [], [(CM.s1, CM.observes, CM.Fan)], 1, "A regime or control sensor observes no component"),
+    # Both kinds at once also breaks one of the two observes shapes, whichever way it is read: two violations.
+    ("T2 both a regime and a health sensor",
+     [], [(CM.s1, RDF.type, CM.HealthSensor), (CM.s1, CM.observes, CM.Fan)], 2, "exactly one of a health, regime or control"),
+    ("a fault mode on a component no sensor observes",
+     [], [(CM.Gearbox, RDF.type, CM.Component), (CM.Gearbox, RDFS.label, Literal("Gearbox")),
+          (CM.Gearbox, DCTERMS.source, CM["source/notebook-22"]),
+          (CM.GearboxWear, RDF.type, CM.FaultMode), (CM.GearboxWear, RDFS.label, Literal("Gearbox wear")),
+          (CM.GearboxWear, CM.affects, CM.Gearbox), (CM.GearboxWear, DCTERMS.source, CM["source/notebook-22"])],
+     1, "at least one health sensor observes"),
+    ("a throttle angle the data never has",
+     [(CM.regime3, CM.tra, None)], [(CM.regime3, CM.tra, Literal("80", datatype=XSD.decimal))], 1, "60 or 100"),
+    ("FD004 with no source",
+     [(CM.FD004, DCTERMS.source, None)], [], 1, "at least one source"),
+])
+def test_a_faulty_graph_fails_its_shape(kb, capsys, fault, remove, add, n, message):
+    assert validate(broken(kb, remove, add)) == 1, fault
+    out = capsys.readouterr().out
+    assert f"{n} violations" in out and message in out, out
+
+
+# Checks against the data files: an equivalent of a shape, in make test.
+def test_the_regimes_of_each_fleet_are_those_its_flights_fall_in(kb, data):
+    stated = {fd: sorted(int(str(r).removeprefix(str(CM) + "regime")) for r in kb.objects(CM[fd], CM.hasRegime))
+              for fd in regimes_flown(data)}
+    assert stated == regimes_flown(data)
+
+
+def test_regime_and_control_sensors_are_constant_within_a_regime_and_health_sensors_are_not(data):
+    std = data.assign(regime=assign_regime(data)).groupby(["subset", "regime"])[list(SENSOR_TABLE.index)].std().max()
+    set_by_flight = SENSOR_TABLE.role != "health"
+    assert (std[set_by_flight] == 0).all()
+    assert (std[~set_by_flight] > 0).all()
+
+
+def test_the_engine_counts_are_the_files_and_the_readme_swaps_fd004(kb, data):
+    counts = engine_counts(data)
+    assert {fd: (int(kb.value(CM[fd], CM.trainEngines)), int(kb.value(CM[fd], CM.testEngines))) for fd in counts} == counts
+    wrong = {fd for fd in counts if README_ENGINES[fd] != counts[fd]}
+    assert wrong == {"FD004"} and README_ENGINES["FD004"] == counts["FD004"][::-1]
+
+
+def test_every_source_file_is_the_one_recorded():
+    for source in load_yaml(SOURCES_PATH)["sources"]:
+        for path, sha in source["sha256"].items():
+            local = get_raw(path) if path.startswith("CMaps/") else path
+            with open(local, "rb") as f:
+                assert hashlib.sha256(f.read()).hexdigest() == sha, path

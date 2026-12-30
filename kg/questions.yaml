@@ -1,0 +1,68 @@
+# The competency questions (Session 07, task 1), with the answers expected, answered in SPARQL from the store by
+# rul-kg check (make ci) and by tests/test_kb.py. CQ1 to CQ3 are the notebook's (Section 7); CQ4 is mine.
+#
+# Each query returns two columns, ?answer and ?item; the expected answer maps each ?answer to its items. Prefixes
+# cm: and rdfs: are declared. How each expected answer was worked out is written beside it.
+
+questions:
+  - id: cq1
+    question: Which sensors observe the component each fault mode degrades?
+    use: the fault-mode context of the FD004 ablation (task E1), and the manual sections the assistant retrieves (S1)
+    # From SENSOR_TABLE: the health sensors whose observes column names HPC (7) or Fan (4). Not checkable against
+    # the data: whether a sensor observes a component is engineering knowledge (task E1 reviews it).
+    sparql: |
+      SELECT ?answer ?item WHERE {
+        ?f a cm:FaultMode ; rdfs:label ?answer ; cm:affects ?c .
+        ?s a cm:HealthSensor ; cm:observes ?c ; cm:symbol ?item .
+      }
+    expected:
+      HPC degradation: [NRc, Nc, P30, Ps30, T30, htBleed, phi]
+      Fan degradation: [BPR, NRf, Nf, P15]
+
+  - id: cq2
+    question: Which sensors are set by the regime or the controller?
+    use: the sensors never to normalise per regime, and never to monitor for wear (they are the regime)
+    # From the data: in every sub-dataset and regime, s1 (T2), s5 (P2), s18 (Nf_dmd) and s19 (PCNfR_dmd) have a
+    # standard deviation of exactly 0, and every other sensor varies (tests/test_kb.py checks it).
+    sparql: |
+      SELECT ?answer ?item WHERE {
+        VALUES ?cls { cm:RegimeSensor cm:ControlSensor }
+        ?s a ?cls ; cm:symbol ?item .
+        BIND (STRAFTER(STR(?cls), "#") AS ?answer)
+      }
+    expected:
+      RegimeSensor: [P2, T2]
+      ControlSensor: [Nf_dmd, PCNfR_dmd]
+
+  - id: cq3
+    question: Which fleets need per-regime normalisation, and which fault modes do they carry?
+    use: the routing rule for normalisation
+    # From the data: assign_regime finds six regimes in FD002 and FD004 and one in FD001 and FD003; the fault modes
+    # are the readme's.
+    sparql: |
+      SELECT ?answer ?item WHERE {
+        ?d a cm:SubDataset ; cm:hasFaultMode/rdfs:label ?item .
+        BIND (STRAFTER(STR(?d), "#") AS ?answer)
+        { SELECT ?d (COUNT(?r) AS ?n) WHERE { ?d cm:hasRegime ?r } GROUP BY ?d }
+        FILTER (?n > 1)
+      }
+    expected:
+      FD002: [HPC degradation]
+      FD004: [Fan degradation, HPC degradation]
+
+  # Mine: the regime envelope behind Alert 1 (D-16). The champion was trained on FD001, so a flight in any other
+  # regime is outside what it has seen.
+  - id: cq4
+    question: Which flight regimes does each fleet fly that the champion's training fleet, FD001, never flew?
+    use: the regime-envelope check of Alert 1 (monitoring), and which fleets the champion must not be trusted on
+    # From the data: FD001 flies regime 0 only (33,727 flights); FD002 and FD004 fly regimes 0 to 5; FD003 only 0.
+    sparql: |
+      SELECT ?answer ?item WHERE {
+        ?d a cm:SubDataset ; cm:hasRegime ?r .
+        FILTER NOT EXISTS { cm:FD001 cm:hasRegime ?r }
+        BIND (STRAFTER(STR(?d), "#") AS ?answer)
+        BIND (STRAFTER(STR(?r), "#") AS ?item)
+      }
+    expected:
+      FD002: [regime1, regime2, regime3, regime4, regime5]
+      FD004: [regime1, regime2, regime3, regime4, regime5]
