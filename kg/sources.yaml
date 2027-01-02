@@ -2,7 +2,8 @@
 # sources it was built from (dct:source); kg/shapes.ttl requires at least one, and tests/test_kb.py checks that
 # each file below is still the file recorded here.
 #
-# gives   the classes this source states facts about
+# gives   the classes this source states facts about, for every resource of the class. A symptom names its own
+#         source instead (SYMPTOMS in src/engine_rul/kb.py), so the two symptom sources give no class.
 # sha256  of the file as it is in this repository or in data/raw/cmapss after make data
 
 sources:
@@ -58,3 +59,30 @@ sources:
       them), the six regimes' altitude, Mach and throttle angle, and the component each fault mode affects
     sha256:
       notebooks/22_turbofan_rul.ipynb: 4d99404d5fa13732773447798058ef40dbf5ba07b44bde90124532f33fb016ce
+
+  # Release 1.1 (D-21, D-22): where each fault mode's symptom directions come from.
+  - id: fd001-trends
+    title: "HPC symptom directions: the trend of each health sensor in every FD001 training engine"
+    origin: >-
+      derived from train_FD001.txt (HPC degradation only): per engine, the mean of the last 15 cycles minus the
+      first 15 (engine_rul.kb.trends)
+    retrieved: 2027-01-02
+    gives: []
+    note: >-
+      checkable against the data, and checked by tests/test_kb.py: each HPC symptom moves its way in at least 90% of
+      the 100 engines. Only sensors that observe the HPC can be symptoms, so T50 (100% up) is not one
+    sha256:
+      CMaps/train_FD001.txt: 963b5e22825b34d8b21c69e1aeb4af3e647050eb672ee8834ba4b5d91d2de0f8
+
+  - id: fd003-fan-split
+    title: "Fan symptom directions: the FD003 training engines whose P30 rises, taken to be the fan faults"
+    origin: >-
+      derived from train_FD003.txt (HPC and fan degradation, engines not labelled): 44 of the 100 engines have P30
+      rising; the other 56 move as FD001's engines do, so they are taken to be the HPC faults and the 44 the fan faults
+    retrieved: 2027-01-02
+    gives: []
+    note: >-
+      an inference, not a label: the data does not say which FD003 engine has which fault. tests/test_kb.py checks
+      the directions on the 44 engines, so it checks them only if the inference is right
+    sha256:
+      CMaps/train_FD003.txt: 2abbe9968cc5e8eb091980f51b20f62bb4127336d3482cb52071d53bf23329e2

@@ -26,7 +26,9 @@ gate:
 
 # Session 05: lint, tests, data validation, then the gate, in that order. CI runs this on every push.
 # Session 08: the knowledge layer is checked after the data and before the (slow) training.
-ci: lint test validate kg-check kg-validate train gate
+# Entry 3, task 14: the data and the knowledge before the tests, so that a run that fails on bad data or bad knowledge
+# stops at the check that names it, not at a test that repeats it.
+ci: lint validate kg-check kg-validate test train gate
 
 # Train, then register that run: refused unless it passed the gate, from committed code, on linux/amd64 (D-15)
 register: train

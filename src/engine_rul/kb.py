@@ -7,8 +7,8 @@
     rul-kg validate  check the store against the shapes in kg/shapes.ttl
 
 build_kb is notebook Section 7's, unchanged (ADR 0001). Around it: the engine counts come from the data files, not
-the readme; the graph states its release (kg/schema.yaml) and, for every resource, the sources it came from
-(kg/sources.yaml). The store is N-Triples in sorted order, so the same knowledge always gives the same SHA-256.
+the readme; the graph states its release (kg/schema.yaml), each fault mode's symptoms (release 1.1) and, for every
+resource, the sources it came from (kg/sources.yaml). The store is N-Triples in sorted order, so the same knowledge always gives the same SHA-256.
 """
 import argparse
 import hashlib
@@ -16,6 +16,7 @@ import logging
 import sys
 from pathlib import Path
 
+import pandas as pd
 import yaml
 from rdflib import OWL, RDF, RDFS, XSD, Graph, Literal, Namespace
 from rdflib.namespace import DCTERMS, SH
@@ -72,6 +73,25 @@ def build_kb(engine_counts) -> Graph:
 RELEASE = CM.knowledge
 PREFIXES = {"cm": CM, "rdfs": RDFS}
 
+# ---- knowledge 1.1: each fault mode's symptom directions (task E1's first step; D-21, D-22) ----
+# A symptom is a health sensor that observes the component its fault mode affects, and the way it moves as that
+# component wears: in at least SYMPTOM_SHARE of the fault mode's training engines, the mean of the last TREND_CYCLES
+# cycles is above (up) or below (down) the mean of the first. HPC from every FD001 training engine (HPC only). Fan from
+# the FD003 training engines whose P30 rises: the others behave as FD001 does, so these are taken to be the fan
+# faults. That is an inference; FD003 does not label its engines. Each symptom names its own source.
+SYMPTOM_SHARE = 0.9
+TREND_CYCLES = 15
+SYMPTOMS = [   # (fault mode, sensor, direction, source in kg/sources.yaml)
+    ("HPCDegradation", "s3", "up", "fd001-trends"),      # T30
+    ("HPCDegradation", "s7", "down", "fd001-trends"),    # P30
+    ("HPCDegradation", "s11", "up", "fd001-trends"),     # Ps30
+    ("HPCDegradation", "s12", "down", "fd001-trends"),   # phi
+    ("HPCDegradation", "s17", "up", "fd001-trends"),     # htBleed
+    ("FanDegradation", "s8", "up", "fd003-fan-split"),   # Nf
+    ("FanDegradation", "s13", "up", "fd003-fan-split"),  # NRf
+    ("FanDegradation", "s15", "down", "fd003-fan-split"),  # BPR
+]
+
 
 def load_yaml(path):
     with open(path) as f:
@@ -104,13 +124,49 @@ def add_sources(g, sources):
     return g
 
 
+def add_symptoms(g, symptoms=SYMPTOMS):
+    """Each symptom as its own resource, so that it can carry its own source."""
+    for fault, col, direction, source in symptoms:
+        node = CM[f"symptom/{fault}-{col}"]
+        g.add((node, RDF.type, CM.Symptom))
+        g.add((node, CM.faultMode, CM[fault]))
+        g.add((node, CM.sensor, CM[col]))
+        g.add((node, CM.direction, Literal(direction)))
+        g.add((node, DCTERMS.source, CM[f"source/{source}"]))
+    return g
+
+
+def trends(d, engines=None) -> pd.DataFrame:
+    """Per training engine, the health sensors' mean over the last TREND_CYCLES cycles minus the first."""
+    cols = list(SENSOR_TABLE.index[SENSOR_TABLE.role == "health"])
+    d = d[d.part == "train"].sort_values(["engine", "cycle"])
+    if engines is not None:
+        d = d[d.engine.isin(engines)]
+    by_engine = d.groupby("engine")[cols]
+    return by_engine.tail(TREND_CYCLES).groupby(d.engine).mean() - by_engine.head(TREND_CYCLES).groupby(d.engine).mean()
+
+
+def fault_mode_trends(d) -> dict:
+    """The training engines of each fault mode, as trends: HPC from FD001; fan from FD003's engines whose P30 rises."""
+    fd003 = trends(d[d.subset == "FD003"])
+    return {"HPCDegradation": trends(d[d.subset == "FD001"]), "FanDegradation": fd003[fd003.s7 > 0]}
+
+
+def direction_share(d, direction) -> pd.DataFrame:
+    """The share of each fault mode's training engines in which each health sensor moves that way (rows: fault
+    modes). Up and down are counted separately: a sensor that does not move (epr and farB in FD001) is neither."""
+    sign = 1 if direction == "up" else -1
+    return pd.DataFrame({f: (sign * t > 0).mean() for f, t in fault_mode_trends(d).items()}).T
+
+
 def build(d=None, counts=None) -> Graph:
-    """The release: build_kb from the notebook's tables and the engine counts, with its version and its sources."""
+    """The release: build_kb from the notebook's tables and the engine counts, with its version, symptoms and sources."""
     counts = counts or engine_counts(load_cmapss() if d is None else d)
     g = build_kb(counts)
     g.bind("dct", DCTERMS)
     g.add((RELEASE, RDF.type, CM.KnowledgeRelease))
     g.add((RELEASE, OWL.versionInfo, Literal(load_yaml(SCHEMA_PATH)["version"])))
+    add_symptoms(g)
     return add_sources(g, load_yaml(SOURCES_PATH)["sources"])
 
 
@@ -184,7 +240,8 @@ def validate(g=None) -> int:
 
 def count(g) -> None:
     print(f"{'triples':<20} {len(g):>5}")
-    for cls in ["Component", "HealthSensor", "RegimeSensor", "ControlSensor", "FaultMode", "FlightRegime", "SubDataset", "Source"]:
+    for cls in ["Component", "HealthSensor", "RegimeSensor", "ControlSensor", "FaultMode", "Symptom", "FlightRegime",
+                "SubDataset", "Source"]:
         print(f"{cls:<20} {len(set(g.subjects(RDF.type, CM[cls]))):>5}")
     print(f"{'release':<20} {g.value(RELEASE, OWL.versionInfo):>5}")
     print(f"{'sha256':<20} {hashlib.sha256(STORE_PATH.read_bytes()).hexdigest()[:16]}")
