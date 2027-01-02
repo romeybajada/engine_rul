@@ -20,8 +20,10 @@ the fleet scored; the context from each engine's own flights up to now (a rollin
 
 On the official platform, linux/amd64 (ADR 0002), in the dev image with this repository mounted:
     docker build --platform linux/amd64 -f Dockerfile.dev -t engine-rul-dev:amd64 .
-    docker run --rm --platform linux/amd64 -v "$PWD":/work -w /work -e PYTHONPATH=/work/src \\
-        -e MLFLOW_TRACKING_URI=http://host.docker.internal:5000 engine-rul-dev:amd64 python scripts/kb_ablation.py
+    docker run --rm --platform linux/amd64 --network engine-rul_default -v "$PWD":/work -w /work \\
+        -e PYTHONPATH=/work/src -e MLFLOW_TRACKING_URI=http://mlflow:5000 engine-rul-dev:amd64 python scripts/kb_ablation.py
+The tracking server accepts only the host names in its --allowed-hosts (compose.yaml), so the container joins the
+compose network and calls it mlflow.
 -> reports/kb_ablation.json
 """
 import argparse
