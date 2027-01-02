@@ -147,9 +147,58 @@ cm:SubDatasetShape a sh:NodeShape ;
         sh:message "A fleet has one number of test engines, at least one." ;
     ] .
 
-# new (task 6): every fact names where it came from.
+# new in 1.1 (D-21): a symptom is one fault mode, one health sensor and the way that sensor moves.
+cm:SymptomShape a sh:NodeShape ;
+    sh:targetClass cm:Symptom ;
+    sh:property [
+        sh:path cm:faultMode ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:class cm:FaultMode ;
+        sh:message "A symptom belongs to exactly one fault mode." ;
+    ] ;
+    sh:property [
+        sh:path cm:sensor ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:class cm:HealthSensor ;
+        sh:message "A symptom is exactly one health sensor." ;
+    ] ;
+    sh:property [
+        sh:path cm:direction ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( "up" "down" ) ;
+        sh:message "A symptom moves one way, up or down." ;
+    ] ;
+    # The modelling rule: a fault mode's symptom is read on the component it degrades. It is stricter than the
+    # physics (HPC wear also heats the gas downstream), and that is the point: a sensor on another component may
+    # move, but the graph would then say the fault is there.
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "A symptom's sensor observes the component its fault mode affects." ;
+        sh:select """
+            SELECT $this ?value WHERE {
+                $this <http://example.org/cmapss#faultMode>/<http://example.org/cmapss#affects> ?c ;
+                      <http://example.org/cmapss#sensor> ?value .
+                FILTER NOT EXISTS { ?value <http://example.org/cmapss#observes> ?c }
+            }
+        """ ;
+    ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "No fault mode both raises and lowers the same sensor." ;
+        sh:select """
+            SELECT $this ?value WHERE {
+                $this <http://example.org/cmapss#faultMode> ?f ; <http://example.org/cmapss#sensor> ?value ;
+                      <http://example.org/cmapss#direction> ?d .
+                ?other <http://example.org/cmapss#faultMode> ?f ; <http://example.org/cmapss#sensor> ?value ;
+                       <http://example.org/cmapss#direction> ?e .
+                FILTER (?d != ?e)
+            }
+        """ ;
+    ] .
+
+# new (task 6): every fact names where it came from; in 1.1, every symptom too.
 cm:SourcedShape a sh:NodeShape ;
-    sh:targetClass cm:Component , cm:Sensor , cm:FaultMode , cm:FlightRegime , cm:SubDataset ;
+    sh:targetClass cm:Component , cm:Sensor , cm:FaultMode , cm:Symptom , cm:FlightRegime , cm:SubDataset ;
     sh:property [
         sh:path dct:source ;
         sh:minCount 1 ;

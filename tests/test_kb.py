@@ -7,8 +7,9 @@ from rdflib import RDF, RDFS, XSD, Graph, Literal
 from rdflib.namespace import DCTERMS
 
 from engine_rul.data import SENSOR_TABLE, assign_regime, get_raw, load_cmapss
-from engine_rul.kb import (CM, QUESTIONS_PATH, README_ENGINES, SOURCES_PATH, answer, build, engine_counts, expected,
-                           load_yaml, regimes_flown, save_store, validate)
+from engine_rul.kb import (CM, FAULT_MODES, QUESTIONS_PATH, README_ENGINES, SOURCES_PATH, SYMPTOM_SHARE, SYMPTOMS,
+                           answer, build, direction_share, engine_counts, expected, fault_mode_trends, fingerprint, load_yaml,
+                           regimes_flown, save_store, validate)
 
 
 @pytest.fixture(scope="module")
@@ -41,14 +42,20 @@ def test_a_second_build_gives_the_same_store(data, tmp_path):
     assert save_store(build(data), tmp_path / "a.nt") == save_store(build(data), tmp_path / "b.nt")
 
 
+# The fingerprint each MLflow run is tagged with (task 16) is the one a release tag records.
+def test_the_fingerprint_a_run_is_tagged_with_is_the_stores(data, tmp_path):
+    assert fingerprint(data)["kg_sha256"] == save_store(build(data), tmp_path / "store.nt")
+
+
 def test_the_release_conforms_to_the_shapes(kb):
     assert validate(kb) == 0
 
 
 # Each shape must be able to fail: one fault per test, and exactly the violations it should cause.
 @pytest.mark.parametrize("fault, remove, add, n, message", [
+    # Since 1.1 T30 is also an HPC symptom, so the symptom shape reports it too: two violations.
     ("T30 observes nothing (the notebook's own example)",
-     [(CM.s3, CM.observes, None)], [], 1, "A health sensor observes at least one component."),
+     [(CM.s3, CM.observes, None)], [], 2, "A health sensor observes at least one component."),
     ("T2, a regime sensor, said to observe the fan",
      [], [(CM.s1, CM.observes, CM.Fan)], 1, "A regime or control sensor observes no component"),
     # Both kinds at once also breaks one of the two observes shapes, whichever way it is read: two violations.
@@ -64,6 +71,24 @@ def test_the_release_conforms_to_the_shapes(kb):
      [(CM.regime3, CM.tra, None)], [(CM.regime3, CM.tra, Literal("80", datatype=XSD.decimal))], 1, "60 or 100"),
     ("FD004 with no source",
      [(CM.FD004, DCTERMS.source, None)], [], 1, "at least one source"),
+    # 1.1: T50 rises in every FD001 engine, but it observes the LPT, not the HPC.
+    ("T50 listed as an HPC symptom",
+     [], [(CM["symptom/HPCDegradation-s4"], RDF.type, CM.Symptom),
+          (CM["symptom/HPCDegradation-s4"], CM.faultMode, CM.HPCDegradation),
+          (CM["symptom/HPCDegradation-s4"], CM.sensor, CM.s4),
+          (CM["symptom/HPCDegradation-s4"], CM.direction, Literal("up")),
+          (CM["symptom/HPCDegradation-s4"], DCTERMS.source, CM["source/fd001-trends"])],
+     1, "observes the component its fault mode affects"),
+    # Both symptoms of the contradiction are reported.
+    ("HPC wear said to lower T30 as well as raise it",
+     [], [(CM["symptom/HPCDegradation-s3-down"], RDF.type, CM.Symptom),
+          (CM["symptom/HPCDegradation-s3-down"], CM.faultMode, CM.HPCDegradation),
+          (CM["symptom/HPCDegradation-s3-down"], CM.sensor, CM.s3),
+          (CM["symptom/HPCDegradation-s3-down"], CM.direction, Literal("down")),
+          (CM["symptom/HPCDegradation-s3-down"], DCTERMS.source, CM["source/fd001-trends"])],
+     2, "both raises and lowers"),
+    ("a fan symptom with no source",
+     [(CM["symptom/FanDegradation-s15"], DCTERMS.source, None)], [], 1, "at least one source"),
 ])
 def test_a_faulty_graph_fails_its_shape(kb, capsys, fault, remove, add, n, message):
     assert validate(broken(kb, remove, add)) == 1, fault
@@ -90,6 +115,30 @@ def test_the_engine_counts_are_the_files_and_the_readme_swaps_fd004(kb, data):
     assert {fd: (int(kb.value(CM[fd], CM.trainEngines)), int(kb.value(CM[fd], CM.testEngines))) for fd in counts} == counts
     wrong = {fd for fd in counts if README_ENGINES[fd] != counts[fd]}
     assert wrong == {"FD004"} and README_ENGINES["FD004"] == counts["FD004"][::-1]
+
+
+# 1.1 (D-22): the symptom directions against the training engines. The shape checks which component a symptom is
+# read on; these check which way it moves. T50 would pass here (it rises in every FD001 engine) and fail the shape.
+def test_every_symptom_moves_its_way_in_most_of_its_fault_modes_engines(data):
+    share = {direction: direction_share(data, direction) for direction in ("up", "down")}
+    for fault, col, direction, _ in SYMPTOMS:
+        assert share[direction].loc[fault, col] >= SYMPTOM_SHARE, (fault, col, direction)
+
+
+def test_no_sensor_on_the_affected_component_that_moves_one_way_is_left_out(data):
+    share = {direction: direction_share(data, direction) for direction in ("up", "down")}
+    listed = {(fault, col, direction) for fault, col, direction, _ in SYMPTOMS}
+    for fault, (_, component) in FAULT_MODES.items():
+        on_component = [c for c in SENSOR_TABLE.index if component in SENSOR_TABLE.observes[c].split(";")]
+        found = {(fault, c, direction) for direction in share for c in on_component
+                 if share[direction].loc[fault, c] >= SYMPTOM_SHARE}
+        assert found <= listed, found - listed   # extra symptoms are the shape's to judge, not this test's
+
+
+def test_the_fan_engines_are_the_fd003_engines_that_do_not_move_as_fd001s_do(data):
+    trends = fault_mode_trends(data)
+    assert len(trends["FanDegradation"]) == 44
+    assert (trends["HPCDegradation"].s7 < 0).all()   # in FD001, P30 falls in every engine
 
 
 def test_every_source_file_is_the_one_recorded():

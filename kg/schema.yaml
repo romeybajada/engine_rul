@@ -1,12 +1,12 @@
-# The schema of the knowledge layer (Sessions 07-08, tasks 2 and 3; ADR 0004): engine knowledge v1.0.
+# The schema of the knowledge layer (Sessions 07-08, tasks 2 and 3; ADR 0004): engine knowledge v1.1.
 # Written from the competency questions in kg/questions.yaml. The facts are the notebook's own tables, packaged
 # unchanged (ADR 0001): SENSOR_TABLE and REGIMES in src/engine_rul/data.py, FAULT_MODES and SUBSET_FAULTS in
-# src/engine_rul/kb.py; the engine counts are counted from the data files. rul-kg builds them into RDF, and
+# src/engine_rul/kb.py, and from 1.1 SYMPTOMS in kb.py (D-21, D-22); the engine counts are counted from the data files. rul-kg builds them into RDF, and
 # kg/shapes.ttl states what every resource must have. Owner: the ML engineer; changes are reviewed in a pull request.
 #
 # min and max are cardinalities: how many of the relationship each instance of the first class must have.
 # max: null means no upper limit.
-version: "1.0"
+version: "1.1"
 namespace: "http://example.org/cmapss#"
 
 classes:
@@ -16,6 +16,7 @@ classes:
   RegimeSensor:  {is_a: Sensor, description: "a sensor set by the flight regime: constant within a regime"}
   ControlSensor: {is_a: Sensor, description: "a demand from the engine's controller: constant within a regime"}
   FaultMode:     {key: name, description: a way the engine degrades, affecting one component}
+  Symptom:       {key: "fault mode and sensor", description: "a health sensor on the component a fault mode degrades, and the way it moves as that component wears (1.1)"}
   FlightRegime:  {key: index, description: one of six combinations of altitude, Mach number and throttle angle}
   SubDataset:    {key: name, description: "one of the four fleets, FD001 to FD004, with its train and test engines"}
   Source:        {key: id, description: where a fact came from (kg/sources.yaml)}
@@ -23,6 +24,7 @@ classes:
 properties:
   - {class: Sensor, name: symbol, type: string, required: true}
   - {class: Sensor, name: unit, type: string, required: true}
+  - {class: Symptom, name: direction, type: string, required: true, values: [up, down]}
   - {class: FlightRegime, name: altitudeKft, type: decimal, required: true}
   - {class: FlightRegime, name: mach, type: decimal, required: true}
   - {class: FlightRegime, name: tra, type: decimal, required: true}
@@ -34,6 +36,8 @@ relationships:
   - {name: observes, from: RegimeSensor, to: Component, min: 0, max: 0}
   - {name: observes, from: ControlSensor, to: Component, min: 0, max: 0}
   - {name: affects, from: FaultMode, to: Component, min: 1, max: 1}
+  - {name: faultMode, from: Symptom, to: FaultMode, min: 1, max: 1}
+  - {name: sensor, from: Symptom, to: HealthSensor, min: 1, max: 1}
   - {name: hasRegime, from: SubDataset, to: FlightRegime, min: 1, max: null}
   - {name: hasFaultMode, from: SubDataset, to: FaultMode, min: 1, max: null}
-  - {name: source, from: "Component, Sensor, FaultMode, FlightRegime, SubDataset", to: Source, min: 1, max: null}
+  - {name: source, from: "Component, Sensor, FaultMode, Symptom, FlightRegime, SubDataset", to: Source, min: 1, max: null}

@@ -35,6 +35,17 @@ def git_state():
         return "unknown", "unknown"      # outside a git repository, for example inside an image
 
 
+def knowledge_state():
+    """The knowledge release the run's features belong to (Entry 3, task 16). The features read REGIMES and
+    SENSOR_TABLE, and the graph is built from the same tables, so a run records which release it saw. Outside the
+    repository (the image has no kg/), unknown."""
+    try:
+        from engine_rul.kb import fingerprint
+        return fingerprint()
+    except (OSError, KeyError):
+        return {"kg_version": "unknown", "kg_sha256": "unknown"}
+
+
 class RulBundle(PythonModel):
     """The whole bundle, not the bare LightGBM: without the per-regime baseline and the column order,
     a registered model could not rebuild the features it was trained on (the skew test's lesson)."""
@@ -72,6 +83,7 @@ def log_run(config, report, model_path, example):
             "gate_passed": str(report["gate passed"]).lower(),         # the registry registers only passing runs (D-13)
             "gate_phm_max": config["gate"]["phm_max"],
             "machine": report["machine"],
+            **knowledge_state(),
             **{f"version_{k}": v for k, v in report["versions"].items()},
         })
         mlflow.log_dict(report, "train_metrics.json")

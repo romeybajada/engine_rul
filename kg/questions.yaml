@@ -66,3 +66,21 @@ questions:
     expected:
       FD002: [regime1, regime2, regime3, regime4, regime5]
       FD004: [regime1, regime2, regime3, regime4, regime5]
+
+  # Release 1.1 (D-21, D-22): the symptom directions. Unlike CQ1, the expected answer is worked out from the data.
+  - id: cq5
+    question: Which way does each health sensor move as each fault mode's component wears?
+    use: the fault-mode context of the FD004 ablation (task E1), signed so that its symptoms add up instead of cancelling
+    # From the data (tests/test_kb.py): the sensors that observe the affected component and move one way in at least
+    # 90% of the fault mode's training engines. HPC: FD001's 100 engines. Fan: the 44 FD003 engines whose P30 rises.
+    # Nc (70%) and NRc (57%) under HPC, and P15 (about 50%) under the fan, move neither way often enough.
+    sparql: |
+      SELECT ?answer ?item WHERE {
+        ?y a cm:Symptom ; cm:faultMode/rdfs:label ?f ; cm:sensor/cm:symbol ?item ; cm:direction ?dir .
+        BIND (CONCAT(?f, ", ", ?dir) AS ?answer)
+      }
+    expected:
+      HPC degradation, up: [Ps30, T30, htBleed]
+      HPC degradation, down: [P30, phi]
+      Fan degradation, up: [NRf, Nf]
+      Fan degradation, down: [BPR]
