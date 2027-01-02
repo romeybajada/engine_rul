@@ -80,7 +80,7 @@ questions:
         BIND (CONCAT(?f, ", ", ?dir) AS ?answer)
       }
     expected:
-      HPC degradation, up: [Ps30, T30, htBleed]
+      HPC degradation, up: [Ps30, T30, T50, htBleed]
       HPC degradation, down: [P30, phi]
       Fan degradation, up: [NRf, Nf]
       Fan degradation, down: [BPR]

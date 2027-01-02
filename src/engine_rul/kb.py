@@ -83,6 +83,7 @@ SYMPTOM_SHARE = 0.9
 TREND_CYCLES = 15
 SYMPTOMS = [   # (fault mode, sensor, direction, source in kg/sources.yaml)
     ("HPCDegradation", "s3", "up", "fd001-trends"),      # T30
+    ("HPCDegradation", "s4", "up", "fd001-trends"),      # T50
     ("HPCDegradation", "s7", "down", "fd001-trends"),    # P30
     ("HPCDegradation", "s11", "up", "fd001-trends"),     # Ps30
     ("HPCDegradation", "s12", "down", "fd001-trends"),   # phi
