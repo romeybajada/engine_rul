@@ -40,6 +40,17 @@ holdout_frozen: {date: "2026-11-15", commit: "2472162"}
 holdout_files: ["CMaps/test_FD001.txt", "CMaps/RUL_FD001.txt"]
 holdout_sha256: "5c2b2cf469669e043e972de397538f97783753fddf6777265102a2ee61260563"
 
+# The knowledge ablation's test files (Entry 3, task 15, D-23): FD004's official test engines, frozen like FD001's. FD001
+# cannot test knowledge about regimes and fault modes it does not contain, so the primary comparison is on FD004; the
+# frozen FD001 holdout above is the secondary one. scripts/kb_ablation.py refuses to run if either SHA-256 changes.
+kb_holdout_frozen: {date: "2027-01-02", decision: "D-23"}
+kb_holdout_files: ["CMaps/test_FD004.txt", "CMaps/RUL_FD004.txt"]
+kb_holdout_sha256: "93d63b10d47719bf6364a4b14fefedd28209e5a85a53488d04606e09f90cadbd"
+kb_ablation:
+  seeds: [3217, 1, 2]           # fixed before any run (D-23); the same three as Entry 2's change check
+  n_boot: 1000                  # paired bootstrap over test engines, as in notebook cell 24
+  experiment: "engine_rul_kb_ablation"
+
 # MLflow (Session 6, D-12). MLFLOW_TRACKING_URI in the environment overrides tracking_uri; "none" trains without tracking (CI, image build).
 mlflow:
   tracking_uri: "http://localhost:5000"

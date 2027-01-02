@@ -71,5 +71,23 @@ unlike CQ1.
   to the HPC and listed as its symptom, with CQ1 and CQ5's expected answers updated) passes all five questions, the
   shapes (0 violations) and every data test. The only test that failed was the planted fault that uses T50 as its
   example, a test of the shape, not of the knowledge. Only a review of `SENSOR_TABLE` (E1) would notice.
-- **Revisit** if the FD004 ablation (task 15) shows signed fault-mode context helps, or if engine-level fault labels
-  become available (then the fan directions become checkable).
+- **Revisit** if more seeds or another fleet move the B → D interval above 0 (the result below would then be luck),
+  or if engine-level fault labels become available (then the fan directions become checkable).
+
+## Result (task 15, D-23; 2027-01-02)
+`scripts/kb_ablation.py`, linux/amd64, commit `9663c30`, knowledge 1.1; seeds 3217, 1, 2; 1,000 paired draws over the
+248 frozen FD004 test engines (`docs/mlflow/kb_ablation_runs.csv`, `docs/mlflow/reports/kb_ablation.json`). At seed
+3217, A, B and C reproduce the notebook exactly (29.53, 25.70, 25.95).
+
+| Step on FD004 | ΔRMSE | 95% interval | Verdict (rule fixed before the runs) |
+|---|---|---|---|
+| A → B, + regime | −4.07 | −5.30 to −2.89 | helps |
+| B → C, + fault mode the notebook's way (1.0) | +0.27 | −0.36 to +0.96 | no evidence |
+| B → D, + fault mode from the symptoms (1.1) | **−0.46** | **−0.82 to −0.10** | **helps** |
+| C → D, 1.0 → 1.1 | −0.73 | −1.50 to −0.13 | helps |
+
+The notebook's context signed P30 and phi **+1** in its HPC score (their correlation with the cycle over all training
+engines, pulled by the fan faults); 1.1 states **down**. Signed per fault mode, the same kind of context goes from
+nothing to a small gain: under 2% of RMSE, PHM 4,173 → 3,930. D changes both the sensors (CQ5's 8, not CQ1's 11) and
+the signs, so the result compares the releases, not the signs alone. On the FD001 holdout no step shows evidence
+either way (B → D +0.66, −0.60 to +1.81): the champion's one-fault fleet gains nothing, and it keeps not using it.

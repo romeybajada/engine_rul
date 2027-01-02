@@ -120,6 +120,11 @@ The facts stay in `src/engine_rul/data.py` and `kb.py`, where the model reads th
 cannot disagree. A change to them is a change to the knowledge: raise the version in `kg/schema.yaml`. Every MLflow
 training run is tagged with `kg_version` and `kg_sha256`, the release its features' tables belong to.
 
+**What the knowledge is worth (task 15, ADR 0005):** `scripts/kb_ablation.py` trains the notebook's model with four
+levels of knowledge on FD004's 248 frozen test engines, three seeds, on linux/amd64 (command in its docstring). Regime
+knowledge: −4.07 RMSE (95% interval −5.30 to −2.89). Fault-mode knowledge as the notebook built it: +0.27 (−0.36 to
++0.96); from release 1.1's symptom directions: −0.46 (−0.82 to −0.10). Runs: `docs/mlflow/kb_ablation_runs.csv`.
+
 ### What the data must meet, and what enforces it
 
 | Condition | Enforced by | In `make ci` |

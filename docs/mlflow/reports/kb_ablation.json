@@ -1,0 +1,573 @@
+{
+  "settings": {
+    "seeds": [
+      3217,
+      1,
+      2
+    ],
+    "n_boot": 1000,
+    "rul_cap": 125,
+    "window": 30,
+    "lgb_params": {
+      "n_estimators": 300,
+      "learning_rate": 0.05,
+      "num_leaves": 31,
+      "min_child_samples": 40,
+      "subsample": 0.8,
+      "subsample_freq": 1,
+      "colsample_bytree": 0.7,
+      "reg_lambda": 2.0,
+      "verbose": -1,
+      "n_jobs": 1
+    },
+    "health sensors": [
+      "s2",
+      "s3",
+      "s4",
+      "s7",
+      "s8",
+      "s9",
+      "s11",
+      "s12",
+      "s13",
+      "s14",
+      "s15",
+      "s17",
+      "s20",
+      "s21"
+    ],
+    "decision rule": "a step helps only if its whole 95% interval is below 0"
+  },
+  "git_commit": "9663c30968fe50d77436ac62dc53912b5222c87a",
+  "git_dirty": "false",
+  "kg_version": "1.1",
+  "kg_sha256": "9360196d44a15127d5caa304df5905b359186ba8677a8624b9dd83e2310b2ccf",
+  "machine": "x86_64",
+  "version_lightgbm": "4.7.0",
+  "conditions": {
+    "A": "no context",
+    "B": "+ regime context",
+    "C": "+ fault-mode context, 1.0 (CQ1, fitted signs)",
+    "D": "+ fault-mode context, 1.1 (CQ5 symptoms)"
+  },
+  "FD004": {
+    "test files sha256": "93d63b10d47719bf6364a4b14fefedd28209e5a85a53488d04606e09f90cadbd",
+    "test engines": 248,
+    "mean over seeds": {
+      "A": {
+        "RMSE": 29.77,
+        "PHM": 7264.9,
+        "late share": 0.48
+      },
+      "B": {
+        "RMSE": 25.71,
+        "PHM": 4172.6,
+        "late share": 0.48
+      },
+      "C": {
+        "RMSE": 25.98,
+        "PHM": 4803.33,
+        "late share": 0.47
+      },
+      "D": {
+        "RMSE": 25.26,
+        "PHM": 3930.4,
+        "late share": 0.46
+      }
+    },
+    "steps": [
+      {
+        "step": "A -> B",
+        "delta RMSE": -4.07,
+        "95% interval": [
+          -5.3,
+          -2.89
+        ],
+        "verdict": "helps"
+      },
+      {
+        "step": "B -> C",
+        "delta RMSE": 0.27,
+        "95% interval": [
+          -0.36,
+          0.96
+        ],
+        "verdict": "no evidence either way"
+      },
+      {
+        "step": "B -> D",
+        "delta RMSE": -0.46,
+        "95% interval": [
+          -0.82,
+          -0.1
+        ],
+        "verdict": "helps"
+      },
+      {
+        "step": "C -> D",
+        "delta RMSE": -0.73,
+        "95% interval": [
+          -1.5,
+          -0.13
+        ],
+        "verdict": "helps"
+      }
+    ],
+    "runs": [
+      {
+        "condition": "A",
+        "seed": 3217,
+        "features": 57,
+        "RMSE": 29.534,
+        "PHM": 7149.7,
+        "late share": 0.492,
+        "mlflow run": "7cfe8198cca044d7b085be1a28bf6f97"
+      },
+      {
+        "condition": "A",
+        "seed": 1,
+        "features": 57,
+        "RMSE": 29.864,
+        "PHM": 7382.1,
+        "late share": 0.476,
+        "mlflow run": "5d520c00ad954b6a9c9e1189f8a5de9c"
+      },
+      {
+        "condition": "A",
+        "seed": 2,
+        "features": 57,
+        "RMSE": 29.925,
+        "PHM": 7262.9,
+        "late share": 0.484,
+        "mlflow run": "51a547549f2c4d608f832b3159a63ae4"
+      },
+      {
+        "condition": "B",
+        "seed": 3217,
+        "features": 58,
+        "RMSE": 25.703,
+        "PHM": 4145.6,
+        "late share": 0.488,
+        "mlflow run": "073f22ad73e04c629f06c5de49605a29"
+      },
+      {
+        "condition": "B",
+        "seed": 1,
+        "features": 58,
+        "RMSE": 25.59,
+        "PHM": 4090.1,
+        "late share": 0.46,
+        "mlflow run": "b4f5c362cb664663a0aea4776f8140a7"
+      },
+      {
+        "condition": "B",
+        "seed": 2,
+        "features": 58,
+        "RMSE": 25.824,
+        "PHM": 4282.1,
+        "late share": 0.484,
+        "mlflow run": "19e34a43974b4eba86339ce64060166b"
+      },
+      {
+        "condition": "C",
+        "seed": 3217,
+        "features": 62,
+        "RMSE": 25.955,
+        "PHM": 4553.4,
+        "late share": 0.468,
+        "mlflow run": "15ac7d167bf74a849b2f0a5087ea36e6"
+      },
+      {
+        "condition": "C",
+        "seed": 1,
+        "features": 62,
+        "RMSE": 26.028,
+        "PHM": 5023.1,
+        "late share": 0.468,
+        "mlflow run": "d053765e95f442668dd7757dee22250a"
+      },
+      {
+        "condition": "C",
+        "seed": 2,
+        "features": 62,
+        "RMSE": 25.967,
+        "PHM": 4833.5,
+        "late share": 0.46,
+        "mlflow run": "ffff4b9f2c744baf8a00633842009eb8"
+      },
+      {
+        "condition": "D",
+        "seed": 3217,
+        "features": 62,
+        "RMSE": 25.338,
+        "PHM": 3899.1,
+        "late share": 0.464,
+        "mlflow run": "2691f74f3dcc46b8ba9bcc75ea95b622"
+      },
+      {
+        "condition": "D",
+        "seed": 1,
+        "features": 62,
+        "RMSE": 25.235,
+        "PHM": 4015.0,
+        "late share": 0.468,
+        "mlflow run": "b8876300063e46a7af5700bfbaecb382"
+      },
+      {
+        "condition": "D",
+        "seed": 2,
+        "features": 62,
+        "RMSE": 25.206,
+        "PHM": 3877.1,
+        "late share": 0.456,
+        "mlflow run": "4067954fde534488b59ac31908b65bd5"
+      }
+    ],
+    "signed sensors": {
+      "C": {
+        "HPC degradation": [
+          [
+            "s3",
+            1
+          ],
+          [
+            "s7",
+            1
+          ],
+          [
+            "s9",
+            1
+          ],
+          [
+            "s11",
+            1
+          ],
+          [
+            "s12",
+            1
+          ],
+          [
+            "s14",
+            1
+          ],
+          [
+            "s17",
+            1
+          ]
+        ],
+        "Fan degradation": [
+          [
+            "s8",
+            1
+          ],
+          [
+            "s13",
+            1
+          ],
+          [
+            "s15",
+            -1
+          ]
+        ]
+      },
+      "D": {
+        "HPC degradation": [
+          [
+            "s3",
+            1
+          ],
+          [
+            "s7",
+            -1
+          ],
+          [
+            "s11",
+            1
+          ],
+          [
+            "s12",
+            -1
+          ],
+          [
+            "s17",
+            1
+          ]
+        ],
+        "Fan degradation": [
+          [
+            "s8",
+            1
+          ],
+          [
+            "s13",
+            1
+          ],
+          [
+            "s15",
+            -1
+          ]
+        ]
+      }
+    }
+  },
+  "FD001": {
+    "test files sha256": "5c2b2cf469669e043e972de397538f97783753fddf6777265102a2ee61260563",
+    "test engines": 100,
+    "mean over seeds": {
+      "A": {
+        "RMSE": 13.26,
+        "PHM": 241.43,
+        "late share": 0.59
+      },
+      "B": {
+        "RMSE": 13.16,
+        "PHM": 237.43,
+        "late share": 0.6
+      },
+      "C": {
+        "RMSE": 13.7,
+        "PHM": 252.67,
+        "late share": 0.51
+      },
+      "D": {
+        "RMSE": 13.82,
+        "PHM": 255.7,
+        "late share": 0.61
+      }
+    },
+    "steps": [
+      {
+        "step": "A -> B",
+        "delta RMSE": -0.1,
+        "95% interval": [
+          -0.38,
+          0.17
+        ],
+        "verdict": "no evidence either way"
+      },
+      {
+        "step": "B -> C",
+        "delta RMSE": 0.56,
+        "95% interval": [
+          -0.15,
+          1.27
+        ],
+        "verdict": "no evidence either way"
+      },
+      {
+        "step": "B -> D",
+        "delta RMSE": 0.66,
+        "95% interval": [
+          -0.6,
+          1.81
+        ],
+        "verdict": "no evidence either way"
+      },
+      {
+        "step": "C -> D",
+        "delta RMSE": 0.11,
+        "95% interval": [
+          -1.31,
+          1.41
+        ],
+        "verdict": "no evidence either way"
+      }
+    ],
+    "runs": [
+      {
+        "condition": "A",
+        "seed": 3217,
+        "features": 57,
+        "RMSE": 13.129,
+        "PHM": 242.9,
+        "late share": 0.58,
+        "mlflow run": "d195b6a61e034d45a0606a782580ba67"
+      },
+      {
+        "condition": "A",
+        "seed": 1,
+        "features": 57,
+        "RMSE": 13.457,
+        "PHM": 246.5,
+        "late share": 0.54,
+        "mlflow run": "c9512be660ae4ecfbdc70b3f21a31f95"
+      },
+      {
+        "condition": "A",
+        "seed": 2,
+        "features": 57,
+        "RMSE": 13.184,
+        "PHM": 234.9,
+        "late share": 0.64,
+        "mlflow run": "49073e1478b54f2088182c846a54bcbc"
+      },
+      {
+        "condition": "B",
+        "seed": 3217,
+        "features": 58,
+        "RMSE": 13.166,
+        "PHM": 238.0,
+        "late share": 0.59,
+        "mlflow run": "68e995e5edaf4edfb8f3c5d00f758ec2"
+      },
+      {
+        "condition": "B",
+        "seed": 1,
+        "features": 58,
+        "RMSE": 13.2,
+        "PHM": 238.8,
+        "late share": 0.63,
+        "mlflow run": "102d1a94a004474f880c48cb359f48bb"
+      },
+      {
+        "condition": "B",
+        "seed": 2,
+        "features": 58,
+        "RMSE": 13.101,
+        "PHM": 235.5,
+        "late share": 0.59,
+        "mlflow run": "572cef95e3e44b8e8b10545764a0a2d0"
+      },
+      {
+        "condition": "C",
+        "seed": 3217,
+        "features": 62,
+        "RMSE": 13.651,
+        "PHM": 246.9,
+        "late share": 0.51,
+        "mlflow run": "f0a31eb44ee34de58604738ff90fee7f"
+      },
+      {
+        "condition": "C",
+        "seed": 1,
+        "features": 62,
+        "RMSE": 13.848,
+        "PHM": 263.1,
+        "late share": 0.5,
+        "mlflow run": "4edd706f552c4902a7375038d6dfc405"
+      },
+      {
+        "condition": "C",
+        "seed": 2,
+        "features": 62,
+        "RMSE": 13.613,
+        "PHM": 248.0,
+        "late share": 0.51,
+        "mlflow run": "b42fc827588c4c10981c6ffeda88721c"
+      },
+      {
+        "condition": "D",
+        "seed": 3217,
+        "features": 62,
+        "RMSE": 13.928,
+        "PHM": 257.7,
+        "late share": 0.6,
+        "mlflow run": "5997874a9dfb4d96a48730ce3ce1efab"
+      },
+      {
+        "condition": "D",
+        "seed": 1,
+        "features": 62,
+        "RMSE": 13.485,
+        "PHM": 242.1,
+        "late share": 0.62,
+        "mlflow run": "e8d3dc7991cf41bb9a3ad3f2fec875b2"
+      },
+      {
+        "condition": "D",
+        "seed": 2,
+        "features": 62,
+        "RMSE": 14.05,
+        "PHM": 267.3,
+        "late share": 0.6,
+        "mlflow run": "11f81f6bf5874e0599a470976e409894"
+      }
+    ],
+    "signed sensors": {
+      "C": {
+        "HPC degradation": [
+          [
+            "s3",
+            1
+          ],
+          [
+            "s7",
+            -1
+          ],
+          [
+            "s9",
+            1
+          ],
+          [
+            "s11",
+            1
+          ],
+          [
+            "s12",
+            -1
+          ],
+          [
+            "s14",
+            1
+          ],
+          [
+            "s17",
+            1
+          ]
+        ],
+        "Fan degradation": [
+          [
+            "s8",
+            1
+          ],
+          [
+            "s13",
+            1
+          ],
+          [
+            "s15",
+            1
+          ]
+        ]
+      },
+      "D": {
+        "HPC degradation": [
+          [
+            "s3",
+            1
+          ],
+          [
+            "s7",
+            -1
+          ],
+          [
+            "s11",
+            1
+          ],
+          [
+            "s12",
+            -1
+          ],
+          [
+            "s17",
+            1
+          ]
+        ],
+        "Fan degradation": [
+          [
+            "s8",
+            1
+          ],
+          [
+            "s13",
+            1
+          ],
+          [
+            "s15",
+            -1
+          ]
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+# The analysis image (Entry 2's tracked runs, Entry 3's ablation): the package's dependencies and git on the official
+# platform, linux/amd64 (ADR 0002), with no code inside. The repository is mounted at run time, so a run uses the
+# commit that is checked out, and git_state can record it.
+#   docker build --platform linux/amd64 -f Dockerfile.dev -t engine-rul-dev:amd64 .
+FROM python:3.12-slim
+
+# LightGBM needs the OpenMP runtime; git records the commit a run came from
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 git && rm -rf /var/lib/apt/lists/* \
+    && git config --system --add safe.directory "*"
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
