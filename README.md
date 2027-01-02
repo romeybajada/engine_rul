@@ -99,10 +99,11 @@ python3 monitoring/replay.py --fleet FD002     # six regimes: the envelope panel
 ## Knowledge layer
 
 The notebook's tables (sensors, components, regimes, fault modes) built into an RDF graph with a version of its
-own, checked in `make ci` (ADR 0004). Release 1.0: 288 triples, store sha256 `9657e23305a0bc76`.
+own, checked in `make ci` (ADR 0004). Release 1.0: 288 triples, store sha256 `9657e23305a0bc76`. Release 1.1 adds
+each fault mode's symptom directions (ADR 0005): 334 triples, store sha256 `9360196d44a15127`.
 
 ```bash
-make kg-check       # build from nothing, build again (same sha256), answer the four competency questions
+make kg-check       # build from nothing, build again (same sha256), answer the five competency questions
 make kg-validate    # the store against the SHACL shapes in kg/shapes.ttl
 make kg-count       # instances per class, the release and the sha256
 make kg-release     # tag kg-vX.Y on a clean commit, the store's sha256 in the tag's message
@@ -116,7 +117,8 @@ make kg-release     # tag kg-vX.Y on a clean commit, the store's sha256 in the t
 | `kg/sources.yaml` | where each fact came from, with the SHA-256 of each source file |
 
 The facts stay in `src/engine_rul/data.py` and `kb.py`, where the model reads them, so the model and the graph
-cannot disagree. A change to them is a change to the knowledge: raise the version in `kg/schema.yaml`.
+cannot disagree. A change to them is a change to the knowledge: raise the version in `kg/schema.yaml`. Every MLflow
+training run is tagged with `kg_version` and `kg_sha256`, the release its features' tables belong to.
 
 ### What the data must meet, and what enforces it
 
@@ -131,6 +133,8 @@ cannot disagree. A change to them is a change to the knowledge: raise the versio
 | a regime has one altitude (0–42 kft), Mach number (0–0.84) and throttle angle (60 or 100) | shapes | yes |
 | a fleet flies at least one regime, carries at least one fault mode, and has train and test engines | shapes | yes |
 | every resource names a source | shapes | yes |
+| a symptom has one fault mode, one health sensor, one direction and a source; its sensor observes the component the fault mode affects; no fault mode both raises and lowers a sensor | shapes | yes |
+| each symptom moves its way in at least 90% of its fault mode's training engines, and none is left out | test, against the data files | yes |
 | the regimes stated for each fleet are the ones its flights fall in | test, against the data files | yes |
 | regime and control sensors are constant within every regime, health sensors are not | test, against the data files | yes |
 | the engine counts are the files' (the readme swaps FD004's) | test, against the data files | yes |
@@ -138,9 +142,12 @@ cannot disagree. A change to them is a change to the knowledge: raise the versio
 | a request's flights are in one of the training fleet's regimes | `POST /rul` refuses it (422) | at serving time |
 | a sensor's links to components are physically right | nobody yet: engineering review, task E1 | **no** |
 | a test engine's fault mode | not in the data (only each fleet's) | **no** |
+| which FD003 engines have the fan fault (the fan directions rest on it) | an inference: the engines that do not move as FD001's do | **no** |
 
 The shapes catch malformed knowledge. They cannot catch a well-formed wrong link: a health sensor linked to the wrong
 component passes every check above, and so does CQ1's expected answer, which was written from the same table.
+Release 1.1 showed it twice (ADR 0005): T50 listed as an HPC symptom failed the shapes, but T50 linked to the HPC as
+well, with the expected answers updated to match, passed everything.
 
 ## Results (Apple M3, arm64)
 

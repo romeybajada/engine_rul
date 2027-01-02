@@ -171,12 +171,21 @@ def build(d=None, counts=None) -> Graph:
     return add_sources(g, load_yaml(SOURCES_PATH)["sources"])
 
 
+def store_text(g) -> str:
+    """The graph as sorted N-Triples, so that the same graph always gives the same file and SHA-256."""
+    return "\n".join(sorted(line for line in g.serialize(format="nt").splitlines() if line.strip())) + "\n"
+
+
 def save_store(g, path=STORE_PATH) -> str:
-    """Write the graph as sorted N-Triples, so that the same graph always gives the same file and SHA-256."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    lines = sorted(line for line in g.serialize(format="nt").splitlines() if line.strip())
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text(store_text(g))
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def fingerprint(d=None) -> dict:
+    """The release and the store's SHA-256, as the store would be written from the working tree (no file needed)."""
+    return {"kg_version": load_yaml(SCHEMA_PATH)["version"],
+            "kg_sha256": hashlib.sha256(store_text(build(d)).encode()).hexdigest()}
 
 
 def open_store(path=STORE_PATH) -> Graph:

@@ -8,7 +8,7 @@ from rdflib.namespace import DCTERMS
 
 from engine_rul.data import SENSOR_TABLE, assign_regime, get_raw, load_cmapss
 from engine_rul.kb import (CM, FAULT_MODES, QUESTIONS_PATH, README_ENGINES, SOURCES_PATH, SYMPTOM_SHARE, SYMPTOMS,
-                           answer, build, direction_share, engine_counts, expected, fault_mode_trends, load_yaml,
+                           answer, build, direction_share, engine_counts, expected, fault_mode_trends, fingerprint, load_yaml,
                            regimes_flown, save_store, validate)
 
 
@@ -40,6 +40,11 @@ def test_the_competency_question_gives_its_expected_answer(kb, question):
 
 def test_a_second_build_gives_the_same_store(data, tmp_path):
     assert save_store(build(data), tmp_path / "a.nt") == save_store(build(data), tmp_path / "b.nt")
+
+
+# The fingerprint each MLflow run is tagged with (task 16) is the one a release tag records.
+def test_the_fingerprint_a_run_is_tagged_with_is_the_stores(data, tmp_path):
+    assert fingerprint(data)["kg_sha256"] == save_store(build(data), tmp_path / "store.nt")
 
 
 def test_the_release_conforms_to_the_shapes(kb):
