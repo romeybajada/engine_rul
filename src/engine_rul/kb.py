@@ -81,9 +81,9 @@ PREFIXES = {"cm": CM, "rdfs": RDFS}
 # faults. That is an inference; FD003 does not label its engines. Each symptom names its own source.
 SYMPTOM_SHARE = 0.9
 TREND_CYCLES = 15
+# T50 rises in every HPC engine too, but it observes the LPT, so it is not an HPC symptom under this rule (ADR 0005).
 SYMPTOMS = [   # (fault mode, sensor, direction, source in kg/sources.yaml)
     ("HPCDegradation", "s3", "up", "fd001-trends"),      # T30
-    ("HPCDegradation", "s4", "up", "fd001-trends"),      # T50
     ("HPCDegradation", "s7", "down", "fd001-trends"),    # P30
     ("HPCDegradation", "s11", "up", "fd001-trends"),     # Ps30
     ("HPCDegradation", "s12", "down", "fd001-trends"),   # phi
