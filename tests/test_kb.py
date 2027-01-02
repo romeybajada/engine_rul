@@ -6,7 +6,8 @@ import pytest
 from rdflib import RDF, RDFS, XSD, Graph, Literal
 from rdflib.namespace import DCTERMS
 
-from engine_rul.data import SENSOR_TABLE, assign_regime, get_raw, load_cmapss
+from engine_rul.config import load_config
+from engine_rul.data import SENSOR_TABLE, assign_regime, get_raw, holdout_sha256, load_cmapss
 from engine_rul.kb import (CM, FAULT_MODES, QUESTIONS_PATH, README_ENGINES, SOURCES_PATH, SYMPTOM_SHARE, SYMPTOMS,
                            answer, build, direction_share, engine_counts, expected, fault_mode_trends, fingerprint, load_yaml,
                            regimes_flown, save_store, validate)
@@ -147,3 +148,9 @@ def test_every_source_file_is_the_one_recorded():
             local = get_raw(path) if path.startswith("CMaps/") else path
             with open(local, "rb") as f:
                 assert hashlib.sha256(f.read()).hexdigest() == sha, path
+
+
+# Task 15 (D-23): the ablation's test files are frozen like FD001's; scripts/kb_ablation.py also refuses if they change.
+def test_the_ablations_fd004_test_files_are_the_frozen_ones():
+    config = load_config()
+    assert holdout_sha256(config["kb_holdout_files"]) == config["kb_holdout_sha256"]
